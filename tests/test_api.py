@@ -92,7 +92,7 @@ def test_comment_tester(logged_in):
     assert hit["dm"] == "Hi @sam! https://example.com/guide"
     assert hit["public_reply"] == "Sent, @sam!"
     miss = logged_in.post("/api/rules/test", json={"text": "nice"}).json()
-    assert miss == {"matched": False, "rule": None, "dm": None, "public_reply": None}
+    assert miss == {"matched": False, "rule": None, "dm": None, "footer_variant": None, "public_reply": None}
 
 
 def test_media_list(logged_in, ig_mock):
@@ -120,7 +120,13 @@ def test_activity_newest_first_and_stats(logged_in, ctx):
 
     items = logged_in.get("/api/activity").json()
     assert [a["comment_id"] for a in items] == ["c2", "c1", "c0"]
-    assert logged_in.get("/api/me").json()["stats"] == {"total_sent": 2, "sent_7d": 2, "failed_7d": 1}
+    assert logged_in.get("/api/me").json()["stats"] == {
+        "total_sent": 2,
+        "sent_7d": 2,
+        "failed_7d": 1,
+        "skipped_7d": 0,
+        "clicked_7d": 0,
+    }
 
 
 def test_resubscribe(client, ig_mock):

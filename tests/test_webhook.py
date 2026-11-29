@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+import re
 from datetime import timedelta
 
 import pytest
@@ -76,10 +77,12 @@ def test_matching_comment_sends_dm_and_public_reply(logged_in, ig_mock, ctx, dm_
 
     dm = dm_route.calls.last.request
     assert dm.headers["authorization"] == "Bearer long-token"
-    assert json.loads(dm.content) == {
-        "recipient": {"comment_id": "c1"},
-        "message": {"text": "Hi @fan! https://example.com/guide"},
-    }
+    sent = json.loads(dm.content)
+    assert sent["recipient"] == {"comment_id": "c1"}
+    # The link goes through our click tracker and still lands on the creator's page
+    assert re.fullmatch(r"Hi @fan! https://reeldm\.test/r/[\w-]{8}", sent["message"]["text"])
+    redirect = logged_in.get(sent["message"]["text"].split("reeldm.test")[1], follow_redirects=False)
+    assert (redirect.status_code, redirect.headers["location"]) == (302, "https://example.com/guide")
     assert reply.calls.last.request.url.params["message"] == "Sent! Check your DMs @fan"
 
     [entry] = activity(ctx)

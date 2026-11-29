@@ -5,3 +5,6 @@ __pycache__/
 .env
 *.db
 .DS_Store
+
+# Real Instagram comments for the demo: other people's usernames, kept out of git
+tests/demo_channels.json

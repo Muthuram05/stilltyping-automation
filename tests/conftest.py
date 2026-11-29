@@ -109,8 +109,26 @@ def login(client, ig_mock, **kwargs):
     return client.get(f"/auth/instagram/callback?code=the-code%23_&state={state}", follow_redirects=False)
 
 
+def set_plan(ctx, plan, ig_user_id=IG_USER_ID):
+    from app.models import Account
+
+    with ctx.sessions() as db:
+        db.get(Account, ig_user_id).plan = plan
+        db.commit()
+
+
 @pytest.fixture
-def logged_in(client, ig_mock):
+def logged_in(client, ig_mock, ctx):
+    """Logged in on the Business plan, so feature tests aren't held back by plan limits."""
+    res = login(client, ig_mock)
+    assert res.status_code == 303
+    set_plan(ctx, "business")
+    return client
+
+
+@pytest.fixture
+def logged_in_free(client, ig_mock):
+    """Logged in on the plan every new account starts on."""
     res = login(client, ig_mock)
     assert res.status_code == 303
     return client

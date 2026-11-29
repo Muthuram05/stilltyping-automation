@@ -20,3 +20,7 @@ services:
         generateValue: true
       - key: SESSION_SECRET
         generateValue: true
+      - key: FLAGSMITH_ENVIRONMENT_KEY   # Flagsmith server-side environment key (ser.…)
+        sync: false
+      - key: SUPER_ADMIN_IG_USER_IDS     # who can open /superadmin
+        sync: false
