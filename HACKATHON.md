@@ -11,7 +11,7 @@ into Flagsmith and runs a real A/B test on the footer of the DMs that Free-plan 
 
 ## The experiment
 
-Plan: [EXPERIMENT.md](EXPERIMENT.md) · Results: [README](README.md#results) · Demo video: [docs/demo/StillTyping-Flagsmith-demo.mp4](docs/demo/StillTyping-Flagsmith-demo.mp4)
+Plan: [EXPERIMENT.md](EXPERIMENT.md) · Results: [README](README.md#results) · Demo video: https://youtu.be/_6UqpRMDgRo
 
 | | |
 | --- | --- |
