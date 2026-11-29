@@ -16,6 +16,7 @@ export default defineConfig({
       '/auth': backend,
       '/webhook': backend,
       '/healthz': backend,
+      '/r': backend,
     },
   },
   test: {

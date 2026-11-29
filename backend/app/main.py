@@ -10,9 +10,10 @@ from sqlalchemy import text
 from starlette.middleware.sessions import SessionMiddleware
 
 from .config import Settings
+from .flags import FeatureFlags
 from .database import create_tables, make_engine, make_session_factory
 from .instagram import InstagramClient
-from .routes import api, auth, webhook
+from .routes import admin, api, auth, billing, insights, links, webhook
 from .security import TokenCipher
 from .services import AppContext, cleanup_old_rows, refresh_expiring_tokens
 
@@ -34,6 +35,7 @@ def create_app(
     settings: Settings | None = None,
     ig: InstagramClient | None = None,
     run_background_jobs: bool = True,
+    flags: FeatureFlags | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     engine = make_engine(settings.database_url)
@@ -42,6 +44,7 @@ def create_app(
         sessions=make_session_factory(engine),
         ig=ig or InstagramClient(settings),
         cipher=TokenCipher(settings.token_encryption_key),
+        flags=flags or FeatureFlags.from_settings(settings),
     )
 
     @asynccontextmanager
@@ -61,6 +64,7 @@ def create_app(
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
+        ctx.flags.close()
         engine.dispose()
 
     app = FastAPI(title="Reel DM Automation", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
@@ -93,16 +97,20 @@ def create_app(
 
     app.include_router(auth.router)
     app.include_router(api.router)
+    app.include_router(billing.router)
+    app.include_router(insights.router)
+    app.include_router(admin.router)
     app.include_router(webhook.router)
+    app.include_router(links.router)
 
     # Optionally serve a built ca-frontend from the same origin (single-service deploys, E2E tests).
-    # Normally the frontend is hosted separately and proxies /api, /auth and /webhook to this app.
+    # Normally the frontend is hosted separately and proxies /api, /auth, /webhook and /r to this app.
     dist = settings.frontend_dist.resolve() if settings.frontend_dist else None
     if dist and (dist / "index.html").exists():
 
         @app.get("/{path:path}", include_in_schema=False)
         def spa(path: str):
-            if path.split("/", 1)[0] in {"api", "auth", "webhook"}:
+            if path.split("/", 1)[0] in {"api", "auth", "webhook", "r"}:
                 return JSONResponse({"detail": "Not Found"}, status_code=404)
             file = (dist / path).resolve()
             if path and file.is_file() and file.is_relative_to(dist):

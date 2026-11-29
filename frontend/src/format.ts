@@ -38,3 +38,10 @@ export function timeAgo(iso: string, now = Date.now()): string {
 export function daysUntil(iso: string, now = Date.now()): number {
   return Math.floor((new Date(iso).getTime() - now) / 86_400_000);
 }
+
+/** ISO timestamp -> the "YYYY-MM-DDTHH:mm" a datetime-local input wants, in local time. */
+export function toLocalInput(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}

@@ -1,4 +1,19 @@
-import type { Activity, Me, Media, Rule, RuleInput, TestResult } from './types';
+import type {
+  Activity,
+  AdminReport,
+  Analytics,
+  BillingInterval,
+  BillingSummary,
+  Contact,
+  Me,
+  Media,
+  Plan,
+  PlanId,
+  Rule,
+  RuleInput,
+  TestResult,
+  AdminFlags,
+} from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -37,7 +52,21 @@ export const api = {
   setRuleEnabled: (id: string, enabled: boolean) =>
     request<Rule>(`/api/rules/${id}`, { method: 'PATCH', body: { enabled } }),
   deleteRule: (id: string) => request<void>(`/api/rules/${id}`, { method: 'DELETE' }),
-  testComment: (text: string, mediaId: string | null) =>
-    request<TestResult>('/api/rules/test', { method: 'POST', body: { text, media_id: mediaId } }),
+  testComment: (text: string, mediaId: string | null, username?: string) =>
+    request<TestResult>('/api/rules/test', {
+      method: 'POST',
+      body: { text, media_id: mediaId, ...(username ? { username } : {}) },
+    }),
   activity: () => request<Activity[]>('/api/activity'),
+  plans: () => request<Plan[]>('/api/billing/plans'),
+  billing: () => request<BillingSummary>('/api/billing'),
+  changePlan: (plan: PlanId, interval: BillingInterval = 'monthly') =>
+    request<BillingSummary>('/api/billing/change', { method: 'POST', body: { plan, interval } }),
+  analytics: (days = 30) => request<Analytics>(`/api/analytics?days=${days}`),
+  contacts: (q = '') =>
+    request<{ total: number; contacts: Contact[] }>(`/api/contacts${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+  adminReport: (days = 30) => request<AdminReport>(`/api/admin/report?days=${days}`),
+  adminFlags: (days = 30) => request<AdminFlags>(`/api/admin/flags?days=${days}`),
+  activityCsvUrl: '/api/activity/export.csv',
+  contactsCsvUrl: '/api/contacts/export.csv',
 };

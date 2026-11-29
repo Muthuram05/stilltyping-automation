@@ -1,17 +1,25 @@
-# ca-frontend: Reel DM Automation dashboard
+# StillTyping dashboard
 
-React dashboard for **Reel DM Automation**: when someone comments a keyword (like `link`) on your
-Instagram reel, they automatically get your DM. The API lives in
-[ca-backend](https://github.com/admin-stilltyping/ca-backend).
+React dashboard for **StillTyping**, Instagram comment-to-DM automation: when someone comments a keyword (like `link`)
+on a creator's reel, they automatically get the creator's DM. Live at https://automation.stilltyping.in.
 
-- **Log in with Instagram**
-- **Create automations**: pick a reel or all reels, enter keywords, write the DM with a live preview,
-  and optionally add a public reply.
-- **Manage automations**: pause, edit or delete.
-- **Test a comment**: see what would be sent, without sending anything.
-- **Activity and stats**: an activity log (refreshes every 30 s), DMs sent and failures.
-- **Required pages**: privacy policy and data-deletion pages, needed for Meta App Review.
-- Works on mobile and in dark mode.
+The API and the Flagsmith integration are in [../backend](../backend); the [root README](../README.md) explains
+the product and how it uses Flagsmith.
+
+- **Home page** (`/home`): a live demo of a comment turning into a DM, features, pricing with a monthly/yearly switch,
+  plan comparison and FAQ.
+- **Overview:** DMs this month against the plan limit, link clicks, a 14-day chart, a getting-started checklist.
+- **Automations:** six templates, a form with a live DM preview, public replies, "skip comments that contain…",
+  "only once per person", end dates, duplicate, search, and **Test a comment** (a dry run that also shows which
+  footer copy the Flagsmith experiment gives that commenter).
+- **Analytics, Contacts, Plans & billing, Settings.**
+- **Super admin** (`/superadmin`, staff only): every connected channel in one report, every Flagsmith flag's live
+  state, and the DM footer experiment's results per variant.
+- **Flagsmith notice:** while the `dashboard_notice` flag is on, its text shows as a banner on every page.
+- Privacy policy and data-deletion pages for Meta App Review. Works on mobile and in dark mode.
+
+Flags are evaluated on the server for the logged-in account and arrive with `/api/me` and `/api/admin/flags`, so the
+browser never holds a Flagsmith key and the dashboard always agrees with what the webhook does.
 
 ## Stack
 
@@ -31,41 +39,40 @@ Because of this, the login cookie is first-party and works in every browser. No 
 
 ```bash
 npm install
-npm run dev            # http://localhost:5173, needs ca-backend running on :8000
-ngrok http 5173        # Instagram needs HTTPS: put this URL in ca-backend's BASE_URL and open it
+npm run dev            # http://localhost:5173, needs the backend running on :8000
+ngrok http 5173        # Instagram needs HTTPS: put this URL in the backend's BASE_URL and open it
 ```
 
 ## Deploy free on Netlify
 
 1. **Add new site → Import from Git →** this repo. [`netlify.toml`](netlify.toml) sets the build.
-2. **Site settings → Environment variables:** set `BACKEND_URL` = your ca-backend URL
+2. **Site settings → Environment variables:** set `BACKEND_URL` = your backend URL
    (e.g. `https://ca-backend.onrender.com`) and redeploy.
-3. Use the Netlify URL as ca-backend's `BASE_URL`, and in the Meta app settings (see ca-backend's README).
+3. Use the Netlify URL as the backend's `BASE_URL`, and in the Meta app settings (see [../backend/README.md](../backend/README.md)).
 
 ## Tests
 
 ```bash
 npm run typecheck
-npm test                     # 27 component tests
+npm test                     # 59 component tests
 
-# End-to-end: real ca-backend + real browser, Instagram faked (desktop + mobile, 12 tests)
-git clone https://github.com/admin-stilltyping/ca-backend ../ca-backend
-pip install -r ../ca-backend/requirements.txt
+# End-to-end: the real backend in ../backend + real browser, Instagram faked (desktop + mobile, 18 tests)
+python3 -m venv ../backend/.venv && ../backend/.venv/bin/pip install -r ../backend/requirements-dev.txt
 npx playwright install chromium
 npm run test:e2e             # BACKEND_DIR / PYTHON env vars override paths
 ```
 
 The E2E tests log in, create an automation for a reel, send signed Instagram webhooks, check exactly
-one DM is sent, then pause, edit and delete. CI runs everything on every push. If ca-backend is
-private, add a `BACKEND_REPO_TOKEN` secret so CI can check it out.
+one DM is sent, then pause, edit and delete. CI runs everything on every push and pull request.
 
 ## Layout
 
 ```
 src/
-  App.tsx              login / dashboard / privacy / deletion
+  App.tsx              routes: home, dashboard pages, super admin, privacy, deletion
   api.ts, types.ts     typed API client
-  components/          Dashboard, RuleForm, MediaPicker, RuleList, CommentTester, ActivityLog, LegalPages
+  pages/               Overview, Automations, Analytics, Contacts, Billing, Settings, SuperAdmin
+  components/          AppShell (sidebar, banners), RuleForm, CommentTester, ActivityLog, home/, LegalPages
 e2e/app.spec.ts        Playwright tests
 scripts/write-redirects.mjs   Netlify proxy rules
 ```

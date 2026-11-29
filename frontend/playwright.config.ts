@@ -2,9 +2,9 @@ import { defineConfig, devices } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
-// Runs the real ca-backend (with a fake Instagram) serving the built React app.
-// Expects ca-backend checked out next to this repo, or set BACKEND_DIR.
-const backendDir = path.resolve(import.meta.dirname, process.env.BACKEND_DIR ?? '../ca-backend');
+// Runs the real backend (with a fake Instagram) serving the built React app.
+// The backend lives next to this folder in the repo; set BACKEND_DIR to point elsewhere.
+const backendDir = path.resolve(import.meta.dirname, process.env.BACKEND_DIR ?? '../backend');
 const python =
   process.env.PYTHON ??
   [path.join(backendDir, '.venv/bin/python'), path.join(backendDir, '.venv/Scripts/python.exe')].find(existsSync) ??
