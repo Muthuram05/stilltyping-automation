@@ -192,3 +192,28 @@ def test_new_columns_are_added_to_existing_tables(tmp_path):
     assert {"footer_variant", "footer_text", "comment_text"} <= {c["name"] for c in inspect(engine).get_columns("activity")}
     with engine.connect() as conn:  # existing rows get the model's default
         assert conn.execute(text("SELECT plan FROM accounts")).scalar() == "free"
+
+
+def test_no_exposure_without_a_variant_key(logged_in_free, ctx, dm_route, flagsmith):
+    """A variation with no key in Flagsmith: the DM still goes out with that copy, but no exposure is sent, because
+    Flagsmith could not match it to a variant (this showed up as "Collecting data" on the results page)."""
+    make_rule(logged_in_free)
+    experiment = ExperimentMetadata(id=7, name="DM footer copy", in_experiment=True)
+    flagsmith.identities["ig-user:sam"] = {
+        "dm_footer_copy": flag("dm_footer_copy", value="Want auto-DMs like this? Free at", variant=None, experiment=experiment),
+    }
+    post_event(logged_in_free, payload(username="sam"))
+    assert "Want auto-DMs like this? Free at" in dm_route.calls[-1].request.content.decode()
+    assert activity(ctx)[-1].footer_variant == "Want auto-DMs like this? Free at"
+    assert flagsmith.exposures == []
+
+
+def test_exposure_carries_the_variant_key_not_the_copy(logged_in_free, ctx, dm_route, flagsmith):
+    make_rule(logged_in_free)
+    experiment = ExperimentMetadata(id=7, name="DM footer copy", in_experiment=True)
+    flagsmith.identities["ig-user:sam"] = {
+        "dm_footer_copy": flag("dm_footer_copy", value="Want auto-DMs like this? Free at", variant="what_you_get",
+                               experiment=experiment),
+    }
+    post_event(logged_in_free, payload(username="sam"))
+    assert flagsmith.exposures == [("dm_footer_copy", "ig-user:sam", "what_you_get", {"experiment_id": 7})]

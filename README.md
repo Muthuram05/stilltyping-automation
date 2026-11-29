@@ -194,9 +194,11 @@ the creator's link got fewer clicks, and the rule only ships when the guardrail 
 creator-link clicks were planted equal in both versions, so that drop is chance; the rule still refuses to act on it,
 which is its job. With real traffic, a second run decides it.
 
-**Known issue, found in this run:** Flagsmith's dashboard shows the variant row as "Collecting data". Our exposure
-events name the variant by its value ("Want auto-DMs like this?…") instead of its key (`Variant_1`), so the
-dashboard can't match them, while the results API above has the full numbers. Next fix: send the variant key.
+**Found in this run, fixed after it:** Flagsmith's dashboard showed the variant row as "Collecting data". The
+variation had no key in Flagsmith, so the SDK reported no variant for it, and our exposures fell back to naming it by
+its copy ("Want auto-DMs like this?…"), which the dashboard can't match. Now exposures carry only Flagsmith's variant
+key (none is sent without one, as the SDK's own `get_experiment_flag` does), and both setup scripts give the
+variation the key `what_you_get`. The results above were recorded before the fix; the results API has them in full.
 
 ![The experiment running in Flagsmith: hypothesis, metric, 50/50 rollout, 4,000 people enrolled](docs/screenshots/flagsmith-experiment.png)
 
@@ -288,7 +290,7 @@ To run against the real Instagram API (a Meta app, ngrok, Supabase), see [backen
 ## Tests
 
 ```bash
-cd backend && .venv/bin/python -m pytest         # 113 tests: API, webhook → DM, plans, analytics, every Flagsmith flag
+cd backend && .venv/bin/python -m pytest         # 115 tests: API, webhook → DM, plans, analytics, every Flagsmith flag
 cd frontend && npx tsc -b && npx vitest run      # 59 component tests
 cd frontend && npx playwright test               # 18 end-to-end tests: real backend + browser, desktop and mobile
 ```

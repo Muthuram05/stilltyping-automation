@@ -21,6 +21,7 @@ from scripts.flagsmith_setup import FEATURES
 
 ROOT = Path(__file__).resolve().parents[1]
 FLAG = "dm_footer_copy"
+from scripts.flagsmith_setup import FOOTER_VARIANT_KEY as VARIANT_KEY  # noqa: E402
 NAME = "DM footer: what you get vs brand line"
 HYPOTHESIS = ("Telling the follower what they would get will raise the footer click rate over the plain brand line by at "
               "least 40% relative, without lowering clicks on the creator's own link.")
@@ -92,6 +93,12 @@ def main() -> int:
     project, env = context(http, a.project)
     f, option = feature(http, project)
     key = env["api_key"]
+    if option and not option.get("key"):
+        # Without a key the SDK reports no variant for this arm, and exposures can't be matched in the results
+        ok(http.patch(f"projects/{project['id']}/features/{f['id']}/mv-options/{option['id']}/", json={
+            "feature": f["id"], "type": option["type"], "string_value": option["string_value"],
+            "default_percentage_allocation": option["default_percentage_allocation"], "key": VARIANT_KEY}))
+        print(f"gave the variation the key {VARIANT_KEY}")
 
     if a.command == "setup":
         if not items(ok(http.get(f"environments/{key}/warehouse-connections/"))):

@@ -108,7 +108,7 @@ pytest                                                                          
 TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/reeldm_test pytest     # real Postgres
 ```
 
-113 tests cover login, the API, webhook-to-DM, de-duplication, matching (including Tamil and Hindi keywords), plans and
+115 tests cover login, the API, webhook-to-DM, de-duplication, matching (including Tamil and Hindi keywords), plans and
 limits, tracked links, analytics, the super admin report, every Flagsmith flag and the footer experiment (with a fake
 Flagsmith client, including a Flagsmith outage), schema upgrades, encryption, signatures and maintenance jobs.
 
