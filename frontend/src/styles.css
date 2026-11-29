@@ -1,0 +1,292 @@
+/* StillTyping — Reel DM Automation.
+   The palette is taken from the three-dot mark: violet, lilac, and the violet-black it
+   sits on. The DM preview is the only dark surface in the app; it reads as a phone
+   screen, which is where this product's value actually shows up. */
+
+:root {
+  --ink: #17142a;
+  --ink-soft: #241f3d;
+  --violet: #6c4bf4;
+  --violet-deep: #5538d6;
+  --lilac: #bca5ff;
+
+  --bg: #f3f1fb;
+  --panel: #ffffff;
+  --text: #191528;
+  --muted: #5e5775;
+  --border: #e6e2f2;
+  --field: #faf9fe;
+
+  --primary: var(--violet);
+  --primary-text: #ffffff;
+  --ok: #0a7a4b;
+  --ok-bg: #e8f8f0;
+  --bad: #c01048;
+  --bad-bg: #fff1f3;
+  --warn-bg: #fff6e5;
+  --warn-text: #8a5200;
+  --bubble: #ffffff;
+  --bubble-text: #191528;
+  --ig: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
+
+  --radius: 14px;
+  --radius-sm: 9px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #100e1c;
+    --panel: #19162a;
+    --text: #ece9f6;
+    --muted: #9b94b5;
+    --border: #2b2644;
+    --field: #221d38;
+    --ink: #0b0917;
+    --ink-soft: #1a1630;
+    --violet: #8a6dff;
+    --violet-deep: #6c4bf4;
+    --ok: #4ad295;
+    --ok-bg: #0d2b1e;
+    --bad: #ff7d9b;
+    --bad-bg: #2f0f18;
+    --warn-bg: #2d2210;
+    --warn-text: #ffc55c;
+    --bubble: #2a2544;
+    --bubble-text: #ece9f6;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  font-family: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2 { margin: 0 0 14px; line-height: 1.25; letter-spacing: -0.015em; font-weight: 600; }
+h1 { font-size: 28px; }
+h2 { font-size: 19px; }
+a { color: var(--violet-deep); text-underline-offset: 2px; }
+code {
+  font-size: 0.88em; background: var(--field); border: 1px solid var(--border);
+  padding: 1px 5px; border-radius: 5px;
+}
+
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.error { color: var(--bad); margin: 6px 0; }
+.text-bad { color: var(--bad); }
+.center { min-height: 100vh; display: grid; place-items: center; }
+.row-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.empty { color: var(--muted); margin: 4px 0; }
+
+/* The brand mark is a typing indicator, so waiting is the one place it belongs. */
+.center[aria-busy='true'] { font-size: 0; }
+.center[aria-busy='true']::before {
+  content: '';
+  width: 54px; height: 14px;
+  background:
+    radial-gradient(circle 7px at 7px 7px, var(--panel) 98%, transparent) 0 0 / 20px 14px no-repeat,
+    radial-gradient(circle 7px at 7px 7px, var(--lilac) 98%, transparent) 20px 0 / 20px 14px no-repeat,
+    radial-gradient(circle 7px at 7px 7px, var(--violet) 98%, transparent) 40px 0 / 20px 14px no-repeat;
+  animation: typing 1.4s ease-in-out infinite;
+}
+@keyframes typing {
+  0%, 100% { opacity: 0.35; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .center[aria-busy='true']::before { animation: none; opacity: 0.8; }
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid transparent; border-radius: var(--radius-sm); padding: 9px 16px;
+  font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; white-space: nowrap;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.btn:disabled { opacity: 0.55; cursor: default; }
+.btn:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.btn-sm { padding: 4px 11px; font-size: 13px; font-weight: 500; }
+.btn-lg { padding: 14px 26px; font-size: 16px; }
+.btn-primary { background: var(--violet); color: var(--primary-text); }
+.btn-primary:hover:not(:disabled) { background: var(--violet-deep); }
+.btn-ghost { background: transparent; border-color: var(--border); color: var(--text); }
+.btn-ghost:hover:not(:disabled) { background: var(--field); border-color: var(--muted); }
+.btn-danger { background: transparent; border-color: var(--border); color: var(--bad); }
+.btn-ig { background: var(--ig); color: #fff; }
+.link-danger { background: none; border: 0; color: var(--bad); font: inherit; cursor: pointer; padding: 0; }
+
+/* Banners */
+.banner {
+  display: flex; justify-content: center; align-items: center; gap: 12px;
+  padding: 11px 16px; text-align: center; flex-wrap: wrap; font-size: 14px;
+}
+.banner-error { background: var(--bad-bg); color: var(--bad); }
+.banner-warning { background: var(--warn-bg); color: var(--warn-text); }
+.banner-close { background: none; border: 0; color: inherit; font-size: 20px; line-height: 1; cursor: pointer; }
+
+/* Login */
+.login { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+.login-card {
+  width: 100%; max-width: 440px; background: var(--panel); border: 1px solid var(--border);
+  border-radius: 22px; padding: 40px 34px; text-align: center;
+}
+.login-card h1 { margin-top: 18px; font-size: 27px; }
+.lead { color: var(--muted); margin: 0 0 26px; }
+.steps { list-style: none; padding: 0; margin: 0 0 28px; text-align: left; display: grid; gap: 14px; }
+.steps li { display: flex; gap: 12px; align-items: flex-start; }
+.step-num {
+  flex: none; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--ink); color: #fff;
+  display: grid; place-items: center; font-size: 12px; font-weight: 600;
+}
+.hint { color: var(--muted); font-size: 13px; margin: 16px 0 0; }
+
+/* App shell. The topbar is the only full-width dark band; it gives the page a spine. */
+.topbar {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 11px 20px; background: var(--ink); color: #fff;
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -0.01em; }
+.account { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.username { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #cfc9e4; }
+.avatar { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex: none; }
+.avatar-fallback { display: grid; place-items: center; background: var(--violet); color: #fff; font-weight: 600; }
+.topbar .btn-ghost { border-color: #3b3458; color: #fff; }
+.topbar .btn-ghost:hover:not(:disabled) { background: var(--ink-soft); border-color: #554c7e; }
+
+/* Four numbers do not need four boxes. One strip, divided. */
+.stats {
+  display: flex; flex-wrap: wrap;
+  max-width: 1180px; margin: 20px auto 0; padding: 0 20px;
+}
+.stat {
+  flex: 1 1 140px; padding: 2px 18px; border-left: 1px solid var(--border);
+}
+.stat:first-child { border-left: 0; padding-left: 0; }
+.stat-value { font-size: 23px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.stat-label { color: var(--muted); font-size: 13px; }
+
+.layout {
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 20px;
+  max-width: 1180px; margin: 0 auto; padding: 20px; align-items: start;
+}
+.stack { display: grid; gap: 20px; }
+.panel {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 22px;
+}
+.footer {
+  display: flex; justify-content: center; gap: 24px; padding: 8px 20px 44px; font-size: 13px;
+}
+.footer a { color: var(--muted); }
+
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .stats { padding: 0 16px; margin-top: 16px; }
+  .stat { flex-basis: 50%; padding: 2px 14px; }
+  .stat:nth-child(odd) { border-left: 0; padding-left: 0; }
+  .topbar { padding: 10px 16px; }
+  .brand span { display: none; }
+}
+
+/* Form */
+.field { display: block; margin: 0 0 20px; border: 0; padding: 0; min-width: 0; }
+.field > label, .field > legend { display: block; font-weight: 600; margin-bottom: 7px; padding: 0; }
+input, select, textarea {
+  width: 100%; padding: 10px 12px; font: inherit; color: var(--text);
+  background: var(--field); border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+input::placeholder, textarea::placeholder { color: #9b94b5; }
+input:focus, select:focus, textarea:focus {
+  outline: 2px solid var(--violet); outline-offset: -1px; background: var(--panel);
+}
+textarea { resize: vertical; }
+.actions { display: flex; gap: 8px; }
+
+.media-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 8px;
+  max-height: 260px; overflow-y: auto; padding: 2px;
+}
+.media-tile {
+  position: relative; aspect-ratio: 9 / 16; padding: 0; overflow: hidden; cursor: pointer;
+  border: 2px solid var(--border); border-radius: var(--radius-sm); background: var(--field); color: var(--muted);
+  font: inherit; font-size: 12px; display: grid; place-items: center; text-align: center;
+}
+.media-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.media-tile.selected { border-color: var(--violet); box-shadow: 0 0 0 2px var(--violet); }
+.media-all span { padding: 4px; font-weight: 600; color: var(--text); }
+.media-badge {
+  position: absolute; left: 4px; bottom: 4px; background: rgba(23, 20, 42, 0.72); color: #fff;
+  font-size: 10px; padding: 1px 5px; border-radius: 4px;
+}
+
+/* The hero: the message, on the dark surface it will actually arrive on. */
+.dm-preview {
+  margin: -6px 0 20px; padding: 16px; border-radius: var(--radius);
+  background: var(--ink);
+  background-image: radial-gradient(120% 90% at 85% 0%, rgba(108, 75, 244, 0.35), transparent 60%);
+}
+.dm-preview-head { font-size: 12px; color: #a79fc4; margin-bottom: 10px; }
+.dm-preview .bubble { background: #fff; color: var(--ink); max-width: 86%; }
+.bubble {
+  display: inline-block; max-width: 100%; background: var(--bubble); color: var(--bubble-text);
+  padding: 10px 14px; border-radius: 18px 18px 18px 5px; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.bubble-sm { font-size: 14px; margin: 6px 0; padding: 7px 12px; }
+
+/* Rules */
+.rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.rule {
+  display: flex; gap: 12px; border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 13px; background: var(--field);
+}
+.rule-paused { opacity: 0.55; }
+.rule-media {
+  flex: none; align-self: flex-start; width: 46px; aspect-ratio: 9 / 16; border-radius: 7px; overflow: hidden;
+  background: var(--border); display: grid; place-items: center; font-size: 11px; color: var(--muted);
+}
+.rule-media img { width: 100%; height: 100%; object-fit: cover; }
+.rule-body { min-width: 0; flex: 1; }
+.rule-title { font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rule-trigger { margin-top: 4px; }
+.rule-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+/* The card is already tinted, so the bubble needs an edge to still read as a bubble. */
+.rule .bubble { border: 1px solid var(--border); }
+.chip {
+  display: inline-block; padding: 0 9px; margin: 2px 4px 2px 0; border-radius: 999px;
+  background: var(--panel); border: 1px solid var(--border); font-size: 12px; font-weight: 500;
+}
+.tag { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 5px; background: var(--warn-bg); color: var(--warn-text); }
+
+/* Tester */
+.tester-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: 8px; }
+@media (max-width: 560px) { .tester-row { grid-template-columns: minmax(0, 1fr); } }
+.tester-result { margin-top: 14px; padding: 13px; border-radius: var(--radius-sm); }
+.tester-result.ok { background: var(--ok-bg); }
+.tester-result.no { background: var(--field); color: var(--muted); }
+
+/* Activity */
+.activity { list-style: none; margin: 0; padding: 0; }
+.act { display: flex; gap: 10px; align-items: baseline; padding: 11px 0; border-bottom: 1px solid var(--border); }
+.act:last-child { border-bottom: 0; }
+.act-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pill { flex: none; font-size: 12px; font-weight: 600; padding: 1px 9px; border-radius: 999px; }
+.pill-sent { background: var(--ok-bg); color: var(--ok); }
+.pill-failed { background: var(--bad-bg); color: var(--bad); }
+
+/* Legal pages */
+.doc { max-width: 680px; margin: 0 auto; padding: 48px 20px; }
+.doc h1 { margin-bottom: 18px; }
+.doc h2 { margin-top: 30px; }
+.doc li { margin-bottom: 6px; }
