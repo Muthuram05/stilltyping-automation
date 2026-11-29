@@ -8,7 +8,19 @@ const IG_USER_ID = '17841499999999999';
 async function login(page: Page) {
   await page.goto('/');
   await page.getByRole('link', { name: 'Log in with Instagram' }).click();
-  await expect(page.getByText('@demo.creator')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome back, Demo' })).toBeVisible();
+}
+
+/** On phones the sidebar is behind a menu button. */
+async function openMenuIfCollapsed(page: Page) {
+  const toggle = page.getByRole('button', { name: 'Open menu' });
+  if (await toggle.isVisible()) await toggle.click();
+}
+
+async function logout(page: Page) {
+  await openMenuIfCollapsed(page);
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await expect(page.getByRole('link', { name: 'Log in with Instagram' })).toBeVisible();
 }
 
 async function deleteAllRules(request: APIRequestContext) {
@@ -46,6 +58,10 @@ async function comment(request: APIRequestContext, opts: { id: string; text: str
   expect(res.status()).toBe(200);
 }
 
+async function setPlan(request: APIRequestContext, plan: 'free' | 'pro' | 'business') {
+  expect((await request.post('/api/billing/change', { data: { plan } })).ok()).toBe(true);
+}
+
 async function sentDms(request: APIRequestContext, commentId: string) {
   const sent = await (await request.get('/__fake__/sent')).json();
   return sent.dms.filter((d: { comment_id: string }) => d.comment_id === commentId);
@@ -54,7 +70,9 @@ async function sentDms(request: APIRequestContext, commentId: string) {
 test.beforeEach(async ({ page }) => {
   await login(page);
   await deleteAllRules(page.request);
-  await page.reload();
+  // Most tests exercise every feature; the Free-plan test switches back down itself
+  await setPlan(page.request, 'business');
+  await page.goto('/app/automations');
   await expect(page.getByText(/No automations yet/)).toBeVisible();
 });
 
@@ -91,9 +109,13 @@ test('full flow: create automation, comment, receive DM, pause, edit, delete', a
   // 3. A follower comments on the reel -> they get the DM, once
   const c1 = `c1-${run}`;
   await comment(page.request, { id: c1, text: 'Budget please!!', username: 'fan_42', media: 'reel1' });
-  await expect.poll(() => sentDms(page.request, c1)).toEqual([
-    { comment_id: c1, text: "Hey @fan_42! Here's the template: https://example.com/budget" },
-  ]);
+  await expect.poll(async () => (await sentDms(page.request, c1)).length).toBe(1);
+  const [dm] = await sentDms(page.request, c1);
+  // The link is counted on its way through /r/<code>, then lands on the creator's page
+  expect(dm.text).toMatch(/^Hey @fan_42! Here's the template: http:\/\/127\.0\.0\.1:\d+\/r\/[\w-]{8}$/);
+  const tracked = await page.request.get(new URL(dm.text.split(' ').pop()).pathname, { maxRedirects: 0 });
+  expect(tracked.status()).toBe(302);
+  expect(tracked.headers()['location']).toBe('https://example.com/budget');
   await comment(page.request, { id: c1, text: 'Budget please!!', username: 'fan_42', media: 'reel1' });
 
   await page.getByRole('button', { name: 'Refresh' }).click();
@@ -134,20 +156,70 @@ test('full flow: create automation, comment, receive DM, pause, edit, delete', a
   await expect(page.getByText(/No automations yet/)).toBeVisible();
 });
 
+test('Free plan: one automation, footer on DMs, upgrade from the plans page', async ({ page }) => {
+  await setPlan(page.request, 'free');
+  await page.reload();
+  await expect(page.getByText('0 of 1 automation on your Free plan.')).toBeVisible();
+  await expect(page.getByLabel(/Also reply publicly/)).toBeDisabled();
+
+  await page.getByLabel('Keywords').fill('guide');
+  await page.getByLabel('3. Send them this DM').fill('Here you go: https://example.com/guide');
+  await expect(page.getByLabel('DM preview')).toContainText('Sent with StillTyping');
+  await page.getByRole('button', { name: 'Create automation' }).click();
+  await expect(page.getByRole('listitem', { name: 'guide' })).toBeVisible();
+
+  const id = `free-${randomUUID().slice(0, 8)}`;
+  await comment(page.request, { id, text: 'guide pls', username: 'fan_77', media: 'reel2' });
+  await expect.poll(async () => (await sentDms(page.request, id)).length).toBe(1);
+  expect((await sentDms(page.request, id))[0].text).toContain('⚡ Sent with StillTyping');
+
+  // A second automation needs a bigger plan
+  await page.getByLabel('Keywords').fill('link');
+  await page.getByLabel('3. Send them this DM').fill('hi');
+  await page.getByRole('button', { name: 'Create automation' }).click();
+  await expect(page.getByRole('alert')).toContainText('Free plan includes 1 automation');
+  await page.getByRole('button', { name: 'See plans' }).click();
+  await page.getByRole('article', { name: 'Pro plan' }).getByRole('button', { name: 'Upgrade to Pro' }).click();
+  await expect(page).toHaveURL(/\/app\/billing$/);
+  await expect(page.getByRole('status')).toContainText("You're on Pro now.");
+  await page.goto('/app/automations');
+  await expect(page.getByLabel(/Also reply publicly/)).toBeEnabled();
+});
+
 test('validation errors are shown in the form', async ({ page }) => {
   await page.getByRole('button', { name: 'Create automation' }).click();
   await expect(page.getByRole('alert')).toContainText('Add at least one keyword');
 });
 
 test('log out and back in', async ({ page }) => {
-  await page.getByRole('button', { name: 'Log out' }).click();
-  await expect(page.getByRole('link', { name: 'Log in with Instagram' })).toBeVisible();
+  await logout(page);
   expect((await page.request.get('/api/me')).status()).toBe(401);
   await login(page);
 });
 
+test('every page opens from the menu', async ({ page }) => {
+  for (const [link, heading] of [
+    ['Analytics', 'Analytics'],
+    ['Contacts', 'Contacts'],
+    ['Plans & billing', 'Plans & billing'],
+    ['Settings', 'Settings'],
+    ['Overview', 'Welcome back, Demo'],
+  ]) {
+    await openMenuIfCollapsed(page);
+    await page.getByRole('link', { name: link, exact: true }).click();
+    await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
+  }
+});
+
+test('the home page shows plans and leads to the dashboard', async ({ page }) => {
+  await page.goto('/home');
+  await expect(page.getByText('₹499').first()).toBeVisible();
+  await page.getByRole('link', { name: 'Open dashboard' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Welcome back, Demo' })).toBeVisible();
+});
+
 test('a forged login callback is rejected', async ({ page }) => {
-  await page.getByRole('button', { name: 'Log out' }).click();
+  await logout(page);
   await page.goto('/auth/instagram/callback?code=fake-code&state=forged');
   await expect(page.getByRole('alert')).toContainText('Login expired');
   await expect(page.getByRole('link', { name: 'Log in with Instagram' })).toBeVisible();
@@ -159,6 +231,12 @@ test('privacy policy page is public', async ({ page }) => {
 });
 
 test('no horizontal scrolling', async ({ page }) => {
+  for (const path of ['/', '/app/analytics', '/app/contacts', '/app/billing', '/home']) {
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, path).toBeLessThanOrEqual(0);
+  }
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });

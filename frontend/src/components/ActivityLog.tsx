@@ -1,15 +1,22 @@
 import { useEffect, useState } from 'react';
+import { api } from '../api';
 import { timeAgo } from '../format';
-import type { Activity } from '../types';
+import { canUse } from '../plans';
+import type { Activity, PlanId } from '../types';
 
-const AUTO_REFRESH_MS = 30_000;
+const AUTO_REFRESH_MS = 15_000;
 
 interface Props {
   items: Activity[];
   onRefresh: () => Promise<void>;
+  csvExport?: boolean;
+  plan?: PlanId;
+  onUpgrade?: () => void;
 }
 
-export default function ActivityLog({ items, onRefresh }: Props) {
+const PILL: Record<Activity['status'], string> = { sent: 'Sent', failed: 'Failed', skipped: 'Skipped' };
+
+export default function ActivityLog({ items, onRefresh, csvExport = false, plan = 'free', onUpgrade }: Props) {
   const [refreshing, setRefreshing] = useState(false);
 
   async function refresh() {
@@ -34,9 +41,23 @@ export default function ActivityLog({ items, onRefresh }: Props) {
     <div>
       <div className="row-between">
         <h2>Recent activity</h2>
-        <button className="btn btn-ghost btn-sm" onClick={refresh} disabled={refreshing}>
-          {refreshing ? 'Refreshing…' : 'Refresh'}
-        </button>
+        <div className="actions">
+          {csvExport ? (
+            <a className="btn btn-ghost btn-sm" href={api.activityCsvUrl} download>
+              Export CSV
+            </a>
+          ) : (
+            !canUse(plan, 'csv_export') &&
+            onUpgrade && (
+              <button className="btn btn-ghost btn-sm" onClick={onUpgrade} title="CSV export is on the Business plan">
+                Export CSV 🔒
+              </button>
+            )
+          )}
+          <button className="btn btn-ghost btn-sm" onClick={refresh} disabled={refreshing}>
+            {refreshing ? 'Refreshing…' : 'Refresh'}
+          </button>
+        </div>
       </div>
       {items.length === 0 ? (
         <p className="empty">No DMs yet. When someone comments one of your keywords, it shows up here.</p>
@@ -44,7 +65,7 @@ export default function ActivityLog({ items, onRefresh }: Props) {
         <ul className="activity">
           {items.map((a) => (
             <li key={a.id} className="act">
-              <span className={`pill pill-${a.status}`}>{a.status === 'sent' ? 'Sent' : 'Failed'}</span>
+              <span className={`pill pill-${a.status}`}>{PILL[a.status] ?? a.status}</span>
               <div className="act-body">
                 <div>
                   <strong>@{a.username ?? 'unknown'}</strong> commented “{a.comment_text}”

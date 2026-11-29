@@ -12,6 +12,7 @@ function setup(props: Partial<React.ComponentProps<typeof RuleForm>> = {}) {
       mediaLoading={false}
       mediaError={null}
       editing={null}
+      plan="business"
       onSaved={onSaved}
       onCancel={onCancel}
       {...props}
@@ -39,8 +40,12 @@ it('creates an automation for a specific reel', async () => {
     media_thumbnail_url: 'https://cdn.test/reel1.jpg',
     match_type: 'contains',
     keywords: 'link, guide',
+    exclude_keywords: '',
+    once_per_person: false,
     dm_message: 'Hey {username}! https://x.co',
     public_reply: 'Check DMs',
+    track_links: true,
+    active_until: null,
   });
   // Form resets after saving
   expect(screen.getByLabelText('Keywords')).toHaveValue('');
@@ -109,4 +114,55 @@ it('edits an existing automation', async () => {
 it('shows media loading and error states', () => {
   setup({ media: [], mediaLoading: true });
   expect(screen.getByText('Loading your reels…')).toBeInTheDocument();
+});
+
+describe('on the Free plan', () => {
+  it('locks paid options and shows the footer in the preview', async () => {
+    const onUpgrade = vi.fn();
+    const { user } = setup({ plan: 'free', onUpgrade });
+    expect(screen.getByRole('option', { name: /anything at all \(Pro\)/ })).toBeDisabled();
+    expect(screen.getByLabelText(/Also reply publicly/)).toBeDisabled();
+    expect(screen.getByLabelText(/Stop answering after/)).toBeDisabled();
+    await user.type(screen.getByLabelText('3. Send them this DM'), 'Hi');
+    expect(screen.getByLabelText('DM preview')).toHaveTextContent('Sent with StillTyping');
+    await user.click(screen.getAllByRole('button', { name: 'Upgrade' })[0]);
+    expect(onUpgrade).toHaveBeenCalled();
+  });
+
+  it('offers plans when the server says the plan is full', async () => {
+    mockApi({ 'POST /api/rules': jsonError(402, 'The Free plan includes 1 automation. Upgrade to add more.') });
+    const onUpgrade = vi.fn();
+    const { user } = setup({ plan: 'free', onUpgrade });
+    await user.type(screen.getByLabelText('Keywords'), 'link');
+    await user.type(screen.getByLabelText('3. Send them this DM'), 'hi');
+    await user.click(screen.getByRole('button', { name: 'Create automation' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('includes 1 automation');
+    await user.click(screen.getByRole('button', { name: 'See plans' }));
+    expect(onUpgrade).toHaveBeenCalled();
+  });
+});
+
+it('sends an end date and keeps public reply variations', async () => {
+  const api = mockApi({ 'POST /api/rules': (body: unknown) => rule(body as object) });
+  const { user, onSaved } = setup({ plan: 'pro' });
+  await user.type(screen.getByLabelText('Keywords'), 'link');
+  await user.type(screen.getByLabelText('3. Send them this DM'), 'hi');
+  await user.type(screen.getByLabelText(/Also reply publicly/), 'One{Enter}Two');
+  await user.type(screen.getByLabelText(/Stop answering after/), '2026-12-31T18:30');
+  await user.click(screen.getByRole('button', { name: 'Create automation' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  const body = api.calls[0].body as { public_reply: string; active_until: string };
+  expect(body.public_reply).toBe('One\nTwo');
+  expect(new Date(body.active_until).getTime()).toBe(new Date('2026-12-31T18:30').getTime());
+});
+
+it('starts from a draft and sends exclusions', async () => {
+  const api = mockApi({ 'POST /api/rules': (body: unknown) => rule(body as object) });
+  const { user, onSaved } = setup({ draft: { name: 'Giveaway', keywords: 'win', dm_message: 'You are in', once_per_person: true } });
+  expect(screen.getByLabelText('Keywords')).toHaveValue('win');
+  expect(screen.getByLabelText(/only once per person/)).toBeChecked();
+  await user.type(screen.getByLabelText('Skip comments that contain'), 'scam');
+  await user.click(screen.getByRole('button', { name: 'Create automation' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(api.calls[0].body).toMatchObject({ name: 'Giveaway', keywords: 'win', exclude_keywords: 'scam', once_per_person: true });
 });

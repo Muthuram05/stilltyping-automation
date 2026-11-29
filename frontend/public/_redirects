@@ -6,6 +6,7 @@
 /auth/*    https://ca-backend-elp9.onrender.com/auth/:splat  200
 /webhook   https://ca-backend-elp9.onrender.com/webhook      200
 /healthz   https://ca-backend-elp9.onrender.com/healthz      200
+/r/*      https://ca-backend-elp9.onrender.com/r/:splat     200
 
 # Everything else is the single-page app.
 /*  /index.html  200

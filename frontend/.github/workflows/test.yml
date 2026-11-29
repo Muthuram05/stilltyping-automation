@@ -26,6 +26,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: admin-stilltyping/ca-backend
+          ref: flagsmith  # the backend branch with the API this dashboard calls
           path: ca-backend
           token: ${{ secrets.BACKEND_REPO_TOKEN || github.token }}
       - uses: actions/setup-python@v5
