@@ -18,6 +18,10 @@ from dotenv import load_dotenv
 from app.flags import DASHBOARD_NOTICE, EMOJI_KEYWORDS, FOOTER_EXPERIMENT, PAUSE_ALL_DMS, SMART_MATCH
 from app.plans import BRANDING_FOOTER
 
+# The variant key is what exposures carry and how Flagsmith's results name this arm. Flagsmith ignores a key sent
+# when the option is created, so ensure_variant_key() sets it afterwards.
+FOOTER_VARIANT_KEY = "what_you_get"
+
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 DEFAULT_ADMIN_URL = "https://api.flagsmith.com/api/v1/"
 
@@ -57,6 +61,20 @@ FEATURES = [
         ],
     },
 ]
+
+
+def ensure_variant_key(http: httpx.Client, project_id: int) -> None:
+    """Without a key, the SDK reports no variant for this arm and its exposures can't be matched in the results."""
+    features = results(http.get(f"projects/{project_id}/features/", params={"page_size": 100}))
+    feature = next((f for f in features if f["name"] == FOOTER_EXPERIMENT), None)
+    for option in (feature or {}).get("multivariate_options") or []:
+        if option.get("key"):
+            continue
+        http.patch(f"projects/{project_id}/features/{feature['id']}/mv-options/{option['id']}/", json={
+            "feature": feature["id"], "type": option["type"], "string_value": option["string_value"],
+            "default_percentage_allocation": option["default_percentage_allocation"], "key": FOOTER_VARIANT_KEY,
+        }).raise_for_status()
+        print(f"  ~ {FOOTER_EXPERIMENT}: gave the variation the key {FOOTER_VARIANT_KEY}")
 
 
 def results(response: httpx.Response) -> list[dict]:
@@ -99,6 +117,8 @@ def main() -> int:
         print(f"  + {feature['name']}")
         if not args.dry_run:
             http.post(f"projects/{project['id']}/features/", json=feature).raise_for_status()
+    if not args.dry_run:
+        ensure_variant_key(http, project["id"])
 
     if not os.environ.get("FLAGSMITH_ENVIRONMENT_KEY"):
         environments = results(http.get("environments/", params={"project": project["id"]}))

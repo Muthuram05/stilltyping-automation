@@ -90,10 +90,13 @@ class AccountFlags:
 @dataclass(frozen=True)
 class FooterCopy:
     text: str
-    # Flagsmith's variant key, or "control" for the default copy
+    # A readable label for StillTyping's own records: Flagsmith's variant key, "control", or the copy itself
     variant: str
     identity: str
     experiment_id: int | None = None
+    # Flagsmith's own variant key, the only value an exposure may carry. None when the variation has no key in
+    # Flagsmith: then no exposure is sent, because Flagsmith could not match it to a variant.
+    variant_key: str | None = None
 
 
 def in_rollout(account_id: str, percent: int, feature: str = "smart_match") -> bool:
@@ -136,6 +139,7 @@ class FeatureFlags:
         # "local": the environment document is polled and flags are evaluated in-process (server-side key);
         # "remote": each evaluation is an API call; "off": no Flagsmith key, defaults only
         self.mode = mode or ("remote" if client else "off")
+        self._warned_missing_key = False
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "FeatureFlags":
@@ -218,20 +222,29 @@ class FeatureFlags:
             return FooterCopy(BRANDING_FOOTER, CONTROL, identity)
         experiment = getattr(flag, "experiment", None)
         in_experiment = bool(experiment and experiment.in_experiment)
-        variant = getattr(flag, "variant", None) or (CONTROL if text == BRANDING_FOOTER else text[:64])
-        return FooterCopy(text, variant, identity, experiment.id if in_experiment else None)
+        variant_key = getattr(flag, "variant", None)
+        label = variant_key or (CONTROL if text == BRANDING_FOOTER else text[:64])
+        return FooterCopy(text, label, identity, experiment.id if in_experiment else None, variant_key)
 
     # ---------- events (experiment analytics) ----------
 
     def exposed(self, footer: FooterCopy) -> None:
-        """The DM with this footer reached the commenter. Only sent for identities enrolled in an experiment."""
+        """The DM with this footer reached the commenter. Sent only for identities enrolled in an experiment, and only
+        with Flagsmith's variant key: an exposure carrying anything else can't be matched to a variant in Flagsmith's
+        results (the SDK's get_experiment_flag skips it the same way)."""
         if not self.client or footer.experiment_id is None:
+            return
+        if not footer.variant_key:
+            if not self._warned_missing_key:
+                log.warning("%s has a variation without a key in Flagsmith; exposures are not sent until it has one "
+                            "(python -m scripts.flagsmith_experiment setup adds it)", FOOTER_EXPERIMENT)
+                self._warned_missing_key = True
             return
         try:
             self.client.track_exposure_event(
                 feature_name=FOOTER_EXPERIMENT,
                 identifier=footer.identity,
-                value=footer.variant,
+                value=footer.variant_key,
                 metadata={"experiment_id": footer.experiment_id},
             )
         except Exception as exc:
