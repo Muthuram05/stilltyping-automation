@@ -1,17 +1,25 @@
-# ca-frontend: Reel DM Automation dashboard
+# StillTyping dashboard (ca-frontend)
 
-React dashboard for **Reel DM Automation**: when someone comments a keyword (like `link`) on your
-Instagram reel, they automatically get your DM. The API lives in
-[ca-backend](https://github.com/admin-stilltyping/ca-backend).
+React dashboard for **StillTyping**, Instagram comment-to-DM automation: when someone comments a keyword (like `link`)
+on a creator's reel, they automatically get the creator's DM. Live at https://automation.stilltyping.in.
 
-- **Log in with Instagram**
-- **Create automations**: pick a reel or all reels, enter keywords, write the DM with a live preview,
-  and optionally add a public reply.
-- **Manage automations**: pause, edit or delete.
-- **Test a comment**: see what would be sent, without sending anything.
-- **Activity and stats**: an activity log (refreshes every 30 s), DMs sent and failures.
-- **Required pages**: privacy policy and data-deletion pages, needed for Meta App Review.
-- Works on mobile and in dark mode.
+The API, the Flagsmith integration and the main README are in
+[ca-backend](https://github.com/admin-stilltyping/ca-backend/tree/flagsmith).
+
+- **Home page** (`/home`): a live demo of a comment turning into a DM, features, pricing with a monthly/yearly switch,
+  plan comparison and FAQ.
+- **Overview:** DMs this month against the plan limit, link clicks, a 14-day chart, a getting-started checklist.
+- **Automations:** six templates, a form with a live DM preview, public replies, "skip comments that contain…",
+  "only once per person", end dates, duplicate, search, and **Test a comment** (a dry run that also shows which
+  footer copy the Flagsmith experiment gives that commenter).
+- **Analytics, Contacts, Plans & billing, Settings.**
+- **Super admin** (`/superadmin`, staff only): every connected channel in one report, every Flagsmith flag's live
+  state, and the DM footer experiment's results per variant.
+- **Flagsmith notice:** while the `dashboard_notice` flag is on, its text shows as a banner on every page.
+- Privacy policy and data-deletion pages for Meta App Review. Works on mobile and in dark mode.
+
+Flags are evaluated on the server for the logged-in account and arrive with `/api/me` and `/api/admin/flags`, so the
+browser never holds a Flagsmith key and the dashboard always agrees with what the webhook does.
 
 ## Stack
 
@@ -46,11 +54,11 @@ ngrok http 5173        # Instagram needs HTTPS: put this URL in ca-backend's BAS
 
 ```bash
 npm run typecheck
-npm test                     # 27 component tests
+npm test                     # 59 component tests
 
-# End-to-end: real ca-backend + real browser, Instagram faked (desktop + mobile, 12 tests)
-git clone https://github.com/admin-stilltyping/ca-backend ../ca-backend
-pip install -r ../ca-backend/requirements.txt
+# End-to-end: real ca-backend + real browser, Instagram faked (desktop + mobile, 18 tests)
+git clone -b flagsmith https://github.com/admin-stilltyping/ca-backend ../backend
+python3 -m venv ../backend/.venv && ../backend/.venv/bin/pip install -r ../backend/requirements-dev.txt
 npx playwright install chromium
 npm run test:e2e             # BACKEND_DIR / PYTHON env vars override paths
 ```
@@ -63,9 +71,10 @@ private, add a `BACKEND_REPO_TOKEN` secret so CI can check it out.
 
 ```
 src/
-  App.tsx              login / dashboard / privacy / deletion
+  App.tsx              routes: home, dashboard pages, super admin, privacy, deletion
   api.ts, types.ts     typed API client
-  components/          Dashboard, RuleForm, MediaPicker, RuleList, CommentTester, ActivityLog, LegalPages
+  pages/               Overview, Automations, Analytics, Contacts, Billing, Settings, SuperAdmin
+  components/          AppShell (sidebar, banners), RuleForm, CommentTester, ActivityLog, home/, LegalPages
 e2e/app.spec.ts        Playwright tests
 scripts/write-redirects.mjs   Netlify proxy rules
 ```

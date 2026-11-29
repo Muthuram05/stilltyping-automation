@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { api } from '../api';
-import { mediaLabel, mediaThumb, PREVIEW_USERNAME, renderMessage } from '../format';
-import type { MatchType, Media, Rule, RuleInput } from '../types';
+import { api, ApiError } from '../api';
+import { mediaLabel, mediaThumb, PREVIEW_USERNAME, renderMessage, toLocalInput } from '../format';
+import { BRANDING_FOOTER, canUse, PLAN_NAMES, REPLY_VARIATIONS, UNLOCKED_ON } from '../plans';
+import type { MatchType, Media, PlanId, Rule, RuleInput } from '../types';
 import MediaPicker from './MediaPicker';
 
 const DM_LIMIT = 1000;
@@ -11,27 +12,68 @@ interface Props {
   mediaLoading: boolean;
   mediaError: string | null;
   editing: Rule | null;
+  /** Prefill for a new automation (a template or a duplicate) */
+  draft?: Partial<RuleInput> | null;
+  plan?: PlanId;
+  emojiKeywords?: boolean;
+  onUpgrade?: () => void;
   onSaved: (rule: Rule) => void | Promise<void>;
   onCancel: () => void;
 }
 
-function initialForm(rule: Rule | null): RuleInput {
-  return {
+// active_until is kept as a datetime-local string while editing and sent as ISO
+function initialForm(rule: Rule | null, draft?: Partial<RuleInput> | null): RuleInput {
+  const base: RuleInput = {
     name: rule?.name ?? '',
     media_id: rule?.media_id ?? null,
     media_label: rule?.media_label ?? null,
     media_thumbnail_url: rule?.media_thumbnail_url ?? null,
     match_type: rule?.match_type ?? 'contains',
     keywords: rule?.keywords.join(', ') ?? '',
+    exclude_keywords: rule?.exclude_keywords?.join(', ') ?? '',
+    once_per_person: rule?.once_per_person ?? false,
     dm_message: rule?.dm_message ?? '',
     public_reply: rule?.public_reply ?? '',
+    track_links: rule?.track_links ?? true,
+    active_until: rule?.active_until ? toLocalInput(rule.active_until) : null,
   };
+  return rule ? base : { ...base, ...(draft ?? {}) };
 }
 
-export default function RuleForm({ media, mediaLoading, mediaError, editing, onSaved, onCancel }: Props) {
-  const [form, setForm] = useState<RuleInput>(() => initialForm(editing));
-  const [error, setError] = useState<string | null>(null);
+function Locked({ feature, onUpgrade }: { feature: keyof typeof UNLOCKED_ON; onUpgrade?: () => void }) {
+  const plan = PLAN_NAMES[UNLOCKED_ON[feature]];
+  return (
+    <span className="locked small">
+      🔒 {plan} plan{' '}
+      {onUpgrade && (
+        <button type="button" className="link-button" onClick={onUpgrade}>
+          Upgrade
+        </button>
+      )}
+    </span>
+  );
+}
+
+export default function RuleForm({
+  media,
+  mediaLoading,
+  mediaError,
+  editing,
+  draft = null,
+  plan = 'free',
+  emojiKeywords = false,
+  onUpgrade,
+  onSaved,
+  onCancel,
+}: Props) {
+  const [form, setForm] = useState<RuleInput>(() => initialForm(editing, draft));
+  const [error, setError] = useState<{ text: string; upgrade: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
+  const replies = canUse(plan, 'public_replies');
+  const endDates = canUse(plan, 'end_dates');
+  const anyTrigger = canUse(plan, 'any_comment_trigger');
+  const branded = !canUse(plan, 'remove_branding');
+  const maxReplies = REPLY_VARIATIONS[plan];
 
   const set = <K extends keyof RuleInput>(key: K, value: RuleInput[K]) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -48,16 +90,25 @@ export default function RuleForm({ media, mediaLoading, mediaError, editing, onS
     e.preventDefault();
     setError(null);
     const keywords = form.keywords.split(',').map((k) => k.trim()).filter(Boolean);
-    if (form.match_type !== 'any' && keywords.length === 0) return setError('Add at least one keyword.');
-    if (!form.dm_message.trim()) return setError('Write the DM you want to send.');
+    if (form.match_type !== 'any' && keywords.length === 0) return setError({ text: 'Add at least one keyword.', upgrade: false });
+    if (!form.dm_message.trim()) return setError({ text: 'Write the DM you want to send.', upgrade: false });
+    const replyLines = form.public_reply.split('\n').filter((l) => l.trim());
+    if (replyLines.length > maxReplies) {
+      return setError({ text: `Your plan rotates up to ${maxReplies} public replies. Remove some lines.`, upgrade: true });
+    }
 
+    const body: RuleInput = {
+      ...form,
+      public_reply: replies ? form.public_reply : '',
+      active_until: endDates && form.active_until ? new Date(form.active_until).toISOString() : null,
+    };
     setSaving(true);
     try {
-      const saved = editing ? await api.updateRule(editing.id, form) : await api.createRule(form);
+      const saved = editing ? await api.updateRule(editing.id, body) : await api.createRule(body);
       setForm(initialForm(null));
       await onSaved(saved);
     } catch (err) {
-      setError((err as Error).message);
+      setError({ text: (err as Error).message, upgrade: err instanceof ApiError && err.status === 402 });
     } finally {
       setSaving(false);
     }
@@ -90,7 +141,9 @@ export default function RuleForm({ media, mediaLoading, mediaError, editing, onS
         >
           <option value="contains">a comment containing any of these words</option>
           <option value="exact">exactly one of these words (nothing else)</option>
-          <option value="any">anything at all</option>
+          <option value="any" disabled={!anyTrigger}>
+            anything at all{anyTrigger ? '' : ' (Pro)'}
+          </option>
         </select>
       </div>
 
@@ -104,9 +157,35 @@ export default function RuleForm({ media, mediaLoading, mediaError, editing, onS
             placeholder="link, guide, send"
             autoComplete="off"
           />
-          <p className="muted small">Separate with commas. Capital letters, punctuation and emoji are ignored.</p>
+          <p className="muted small">
+            {emojiKeywords
+              ? 'Separate with commas. Capital letters and punctuation are ignored. Emoji keywords like 🔥 work too (beta).'
+              : 'Separate with commas. Capital letters, punctuation and emoji are ignored.'}
+          </p>
         </div>
       )}
+
+      <details className="field more-options" open={!!form.exclude_keywords || form.once_per_person}>
+        <summary>Who not to answer</summary>
+        <label htmlFor="exclude_keywords" className="small strong">
+          Skip comments that contain
+        </label>
+        <input
+          id="exclude_keywords"
+          value={form.exclude_keywords}
+          onChange={(e) => set('exclude_keywords', e.target.value)}
+          placeholder="scam, fake, unfollow"
+          autoComplete="off"
+        />
+        <label className="check small">
+          <input
+            type="checkbox"
+            checked={form.once_per_person}
+            onChange={(e) => set('once_per_person', e.target.checked)}
+          />
+          Send this DM only once per person, even if they comment again
+        </label>
+      </details>
 
       <div className="field">
         <label htmlFor="dm_message">3. Send them this DM</label>
@@ -131,21 +210,63 @@ export default function RuleForm({ media, mediaLoading, mediaError, editing, onS
       {form.dm_message.trim() && (
         <div className="dm-preview" aria-label="DM preview">
           <div className="dm-preview-head">Preview, as @{PREVIEW_USERNAME} sees it</div>
-          <div className="bubble">{renderMessage(form.dm_message)}</div>
+          <div className="bubble">
+            {renderMessage(form.dm_message)}
+            {branded && `\n\n${BRANDING_FOOTER}`}
+          </div>
+          {branded && (
+            <div className="dm-preview-foot">
+              The Free plan adds the StillTyping footer. <Locked feature="remove_branding" onUpgrade={onUpgrade} />
+            </div>
+          )}
         </div>
       )}
+
+      <label className="check small">
+        <input
+          type="checkbox"
+          checked={form.track_links}
+          onChange={(e) => set('track_links', e.target.checked)}
+        />
+        Count link clicks (links in the DM go through a short stilltyping.in/r/… link)
+      </label>
 
       <div className="field">
         <label htmlFor="public_reply">
           Also reply publicly under the comment <span className="muted">(optional)</span>
         </label>
+        {replies ? (
+          <>
+            <textarea
+              id="public_reply"
+              rows={maxReplies > 1 ? 3 : 1}
+              maxLength={1500}
+              value={form.public_reply}
+              onChange={(e) => set('public_reply', e.target.value)}
+              placeholder={'Sent! Check your DMs 📩\nDone, {username} — check your inbox'}
+            />
+            <p className="muted small">One reply per line. We rotate between up to {maxReplies} so they don't all look the same.</p>
+          </>
+        ) : (
+          <>
+            <input id="public_reply" disabled value="" placeholder="Sent! Check your DMs 📩" />
+            <Locked feature="public_replies" onUpgrade={onUpgrade} />
+          </>
+        )}
+      </div>
+
+      <div className="field">
+        <label htmlFor="active_until">
+          Stop answering after <span className="muted">(optional)</span>
+        </label>
         <input
-          id="public_reply"
-          maxLength={300}
-          value={form.public_reply}
-          onChange={(e) => set('public_reply', e.target.value)}
-          placeholder="Sent! Check your DMs 📩"
+          id="active_until"
+          type="datetime-local"
+          disabled={!endDates}
+          value={form.active_until ?? ''}
+          onChange={(e) => set('active_until', e.target.value || null)}
         />
+        {!endDates && <Locked feature="end_dates" onUpgrade={onUpgrade} />}
       </div>
 
       <div className="field">
@@ -163,7 +284,15 @@ export default function RuleForm({ media, mediaLoading, mediaError, editing, onS
 
       {error && (
         <p className="error" role="alert">
-          {error}
+          {error.text}
+          {error.upgrade && onUpgrade && (
+            <>
+              {' '}
+              <button type="button" className="link-button" onClick={onUpgrade}>
+                See plans
+              </button>
+            </>
+          )}
         </p>
       )}
 
