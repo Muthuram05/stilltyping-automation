@@ -8,3 +8,4 @@ __pycache__/
 
 # Real Instagram comments for the demo: other people's usernames, kept out of git
 tests/demo_channels.json
+.env.cloud

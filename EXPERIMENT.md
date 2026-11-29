@@ -63,4 +63,5 @@ synthetic. See the Results section of the [README](README.md#results) for what i
 
 ## Changes after 29 Nov 2026
 
-None yet.
+- 29 Nov, evening: the same experiment was created in Flagsmith Experimentation on Flagsmith Cloud and run with
+  synthetic traffic. Plan, metrics and rule unchanged. Results are in the README.
