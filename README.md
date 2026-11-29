@@ -19,16 +19,17 @@ Follower comments "link pls"  →  Instagram  →  POST /webhook (signed)
 Follower taps the footer link  →  GET /r/<code>  →  click counted + conversion event (dm_footer_click) → stilltyping.in
 ```
 
-## Status: Meta App Review
+## Status: live
 
-The Instagram permissions this app needs (`instagram_basic`, `instagram_manage_comments`,
-`instagram_manage_messages`, `public_profile`) were submitted for Meta App Review on 11 Nov 2026 and are still in
-review ([backend/docs/app-review.md](backend/docs/app-review.md) records what was submitted). Until Meta approves them, only Instagram
-accounts added to the app with the **Instagram Tester** role can log in, so new creators can't sign up yet.
+Meta has approved StillTyping in App Review. The submission for `instagram_basic`, `instagram_manage_comments`,
+`instagram_manage_messages` and `public_profile` went in on 28 Nov 2026 and is marked approved, and the app is
+published, so it's no longer limited to Instagram testers.
 
-StillTyping's own four channels are tester accounts and are connected today: @stilltyping.ai, @ram_vishwa05,
-@zeenlabs and @curiox.if. The demo recording runs the same code against a local fake of the Instagram API (below),
-because DMs to people outside the tester list are blocked until the review is approved.
+Before the approval, only accounts with the Instagram Tester role could log in, so StillTyping was tested end to end
+with its own channels (@stilltyping.ai, @ram_vishwa05, @zeenlabs, @curiox.if) and friends' accounts.
+[backend/docs/app-review.md](backend/docs/app-review.md) records how the review was prepared.
+
+The Flagsmith integration below is on `main` in this repo; the live site gets it in the next deploy.
 
 ## What's in it
 

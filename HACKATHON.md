@@ -1,8 +1,8 @@
 # Toggle Wars: StillTyping × Flagsmith
 
 **Track 01: Test Something Real.** StillTyping is a working product: Instagram comment-to-DM automation for creators,
-live at https://automation.stilltyping.in and used today by StillTyping's own four channels. This branch moves its
-feature switches into Flagsmith and runs a real A/B test on the footer of the DMs that Free-plan creators send.
+live at https://automation.stilltyping.in and just approved in Meta App Review. This repo moves its feature switches
+into Flagsmith and runs a real A/B test on the footer of the DMs that Free-plan creators send.
 
 - Flagsmith integration: [backend/app/flags.py](backend/app/flags.py), set up by
   [backend/scripts/flagsmith_setup.py](backend/scripts/flagsmith_setup.py), tested in
@@ -36,12 +36,10 @@ feature switches into Flagsmith and runs a real A/B test on the footer of the DM
 The old env vars still work as defaults, so a Flagsmith outage changes nothing for creators, and `REELDM_PAUSE_ALL_DMS=1`
 still stops everything as a hard override.
 
-## Why the demo video uses a local Instagram
+## About the demo video
 
-The app's Instagram permissions are in Meta App Review (submitted 11 Nov 2026, see [docs/app-review.md](backend/docs/app-review.md)).
-Until they're approved, only accounts with the Instagram Tester role can log in, and DMs can only go between tester
-accounts. StillTyping's four channels (@stilltyping.ai, @ram_vishwa05, @zeenlabs, @curiox.if) are those testers.
-
-So the video runs the same code with Instagram's API replaced by a local fake (`backend/tests/e2e_server.py`), loaded with those
-four channels' real reels and real comments. Flagsmith is real in the video: the flags are toggled in the Flagsmith
-dashboard and the app picks them up within 15 seconds.
+StillTyping was tested with our own and friends' Instagram accounts as testers, then passed Meta App Review (submitted
+28 Nov 2026, approved) and was published. The screens in the video come from the demo server
+(`backend/tests/e2e_server.py`): the same code with Instagram's API replaced by a local fake, loaded with our four
+channels' real reels and real comments. The Flagsmith integration is in this repo and goes to the live site in the
+next deploy.

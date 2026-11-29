@@ -97,8 +97,9 @@ dialog takes a `config_id` instead of a scope list, the token is a system-user
 token that never expires, and all calls go to `graph.facebook.com`.
 
 Permissions: `instagram_basic`, `instagram_manage_comments`,
-`instagram_manage_messages`. Until **App Review** approves them, only accounts added as
-Instagram Testers can log in (see [Status](#status-meta-app-review)). Users need a Business or Creator account.
+`instagram_manage_messages`. Meta approved them in App Review (submitted 28 Nov 2026; see the root README's
+[Status](../README.md#status-live)). Before that, only accounts added as Instagram Testers could log in. Users need a
+Business or Creator account.
 
 ## Tests
 
