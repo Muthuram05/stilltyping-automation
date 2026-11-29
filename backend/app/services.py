@@ -1,4 +1,5 @@
 import logging
+import random
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
@@ -7,9 +8,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from .config import Settings
+from .flags import FeatureFlags, FooterCopy
 from .instagram import InstagramClient, InstagramError
+from .links import rewrite_links, track
 from .matcher import find_matching_rule, render_message
-from .models import Account, Activity, ProcessedComment, Rule, as_utc, utcnow
+from .models import Account, Activity, ProcessedComment, Rule, TrackedLink, as_utc, utcnow
+from .plans import BRANDING_URL, dms_sent_this_month, get_plan
 from .security import TokenCipher
 
 log = logging.getLogger("reeldm")
@@ -25,6 +29,56 @@ class AppContext:
     sessions: sessionmaker[Session]
     ig: InstagramClient
     cipher: TokenCipher
+    flags: FeatureFlags
+
+
+def matching_options(flags: FeatureFlags, account: Account) -> dict:
+    """Keyword matching extras, switched per account in Flagsmith (smart_match, emoji_keywords)."""
+    account_flags = flags.for_account(account)
+    return {"smart": account_flags.smart_match, "emoji": account_flags.emoji_keywords}
+
+
+def pick_public_reply(template: str, plan_variations: int) -> str:
+    """Several replies, one per line, are rotated so Instagram doesn't see the same text 500 times."""
+    options = [line.strip() for line in template.splitlines() if line.strip()][: max(1, plan_variations)]
+    return random.choice(options) if options else template
+
+
+def build_dm(
+    db: Session,
+    settings: Settings,
+    account: Account,
+    rule: Rule,
+    *,
+    comment_id: str,
+    commenter_id: str | None,
+    username: str | None,
+    footer: FooterCopy | None = None,
+) -> str:
+    """The DM exactly as it will be sent: placeholders filled, links tracked, Free-plan footer added."""
+    message = render_message(rule.dm_message, username)
+    link_fields = {
+        "ig_user_id": account.ig_user_id,
+        "rule_id": rule.id,
+        "comment_id": comment_id,
+        "commenter_id": commenter_id,
+    }
+    if rule.track_links:
+        message = rewrite_links(db, settings.base_url, message, **link_fields)
+    if footer is not None:
+        footer_url = track(db, settings.base_url, BRANDING_URL, kind="footer", **link_fields)
+        message = f"{message}\n\n{footer.text} {footer_url}"
+    return message
+
+
+def already_sent(db: Session, rule_id: str, commenter_id: str, username: str | None) -> bool:
+    who = Activity.commenter_id == commenter_id
+    if username:
+        who = or_(who, Activity.username == username)
+    found = db.scalar(
+        select(Activity.id).where(Activity.rule_id == rule_id, Activity.status == "sent", who).limit(1)
+    )
+    return found is not None
 
 
 def handle_comment(ctx: AppContext, ig_user_id: str, comment: dict) -> None:
@@ -44,7 +98,7 @@ def handle_comment(ctx: AppContext, ig_user_id: str, comment: dict) -> None:
         if account is None:
             return
         rules = db.scalars(select(Rule).where(Rule.ig_user_id == ig_user_id)).all()
-        rule = find_matching_rule(rules, media_id, text)
+        rule = find_matching_rule(rules, media_id, text, **matching_options(ctx.flags, account))
         if rule is None:
             return
 
@@ -57,23 +111,60 @@ def handle_comment(ctx: AppContext, ig_user_id: str, comment: dict) -> None:
             return
 
         username = commenter.get("username")
+        commenter_id = str(commenter.get("id") or "") or None
         activity = Activity(
             ig_user_id=ig_user_id,
             rule_id=rule.id,
             rule_name=rule.name,
             comment_id=comment_id,
             media_id=media_id,
+            commenter_id=commenter_id,
             username=username,
             comment_text=text[:2000],
         )
+        plan = get_plan(account)
+        skip_reason = None
+        if ctx.flags.dms_paused():
+            skip_reason = "DMs are paused for everyone by StillTyping"
+        elif rule.active_until and as_utc(rule.active_until) <= utcnow():
+            skip_reason = "This automation has ended"
+        elif rule.once_per_person and commenter_id and already_sent(db, rule.id, commenter_id, username):
+            skip_reason = "Already sent this automation's DM to this person"
+        elif dms_sent_this_month(db, ig_user_id) >= plan.monthly_dm_limit:
+            skip_reason = f"Monthly DM limit reached ({plan.monthly_dm_limit:,} on {plan.name})"
+        if skip_reason:
+            activity.status = "skipped"
+            activity.error = skip_reason
+            db.add(activity)
+            db.commit()
+            return
+
         try:
             token = ctx.cipher.decrypt(account.access_token_encrypted)
-            ctx.ig.send_private_reply(token, ig_user_id, comment_id, render_message(rule.dm_message, username))
+            # Free plan: the footer copy comes from the Flagsmith experiment, per commenter
+            footer = None if plan.remove_branding else ctx.flags.footer_for(username, commenter_id)
+            dm = build_dm(
+                db,
+                ctx.settings,
+                account,
+                rule,
+                comment_id=comment_id,
+                commenter_id=commenter_id,
+                username=username,
+                footer=footer,
+            )
+            ctx.ig.send_private_reply(token, ig_user_id, comment_id, dm)
             activity.status = "sent"
+            if footer is not None:
+                activity.footer_variant = footer.variant
+                activity.footer_text = footer.text
+                ctx.flags.exposed(footer)
             db.execute(update(Rule).where(Rule.id == rule.id).values(sent_count=Rule.sent_count + 1))
-            if rule.public_reply:
+            # Public replies are a paid feature
+            if rule.public_reply and account.plan in ("pro", "business"):
                 try:
-                    ctx.ig.reply_to_comment(token, comment_id, render_message(rule.public_reply, username))
+                    reply = pick_public_reply(rule.public_reply, plan.reply_variations)
+                    ctx.ig.reply_to_comment(token, comment_id, render_message(reply, username))
                 except InstagramError as exc:
                     activity.error = f"DM sent, but the public reply failed: {exc}"
         except (InstagramError, ValueError) as exc:
@@ -142,6 +233,7 @@ def delete_account_data(ctx: AppContext, user_id: str) -> bool:
         for account in accounts:
             db.execute(delete(ProcessedComment).where(ProcessedComment.ig_user_id == account.ig_user_id))
             db.execute(delete(Activity).where(Activity.ig_user_id == account.ig_user_id))
+            db.execute(delete(TrackedLink).where(TrackedLink.ig_user_id == account.ig_user_id))
             db.execute(delete(Rule).where(Rule.ig_user_id == account.ig_user_id))
             db.delete(account)
         db.commit()
@@ -157,10 +249,20 @@ def account_stats(db: Session, ig_user_id: str) -> dict:
         .group_by(Activity.status)
     ).all()
     by_status = {status: count for status, count in rows}
+    clicks = db.execute(
+        select(func.count(), func.coalesce(func.sum(TrackedLink.clicks), 0)).where(
+            TrackedLink.ig_user_id == ig_user_id,
+            TrackedLink.kind == "creator",
+            TrackedLink.first_clicked_at.is_not(None),
+            TrackedLink.created_at >= week_ago,
+        )
+    ).one()
     return {
         "total_sent": int(total or 0),
         "sent_7d": by_status.get("sent", 0),
         "failed_7d": by_status.get("failed", 0),
+        "skipped_7d": by_status.get("skipped", 0),
+        "clicked_7d": int(clicks[0] or 0),
     }
 
 
@@ -195,4 +297,5 @@ def cleanup_old_rows(ctx: AppContext, now: datetime | None = None) -> None:
     with ctx.sessions() as db:
         db.execute(delete(ProcessedComment).where(ProcessedComment.created_at < now - PROCESSED_COMMENT_TTL))
         db.execute(delete(Activity).where(Activity.created_at < now - ACTIVITY_RETENTION))
+        db.execute(delete(TrackedLink).where(TrackedLink.created_at < now - ACTIVITY_RETENTION))
         db.commit()

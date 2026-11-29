@@ -48,6 +48,24 @@ class Settings:
     graph_version: str = "v23.0"
     # Optional: folder with a built ca-frontend (npm run build) to serve from this same app
     frontend_dist: Path | None = None
+    # Emergency stop: REELDM_PAUSE_ALL_DMS=1 stops every DM (e.g. while Meta is rate-limiting us).
+    # Takes a redeploy to flip.
+    pause_all_dms: bool = False
+    # Typo-tolerant keyword matching ("lnik" -> "link") is being rolled out gradually:
+    # this share of accounts (0-100) gets it, picked by a hash of the account id.
+    smart_match_rollout_percent: int = 0
+    # Accounts trying emoji keywords ("🔥" as a trigger) before everyone gets them.
+    beta_account_ids: frozenset[str] = frozenset()
+    # Plan changes apply at once with no payment, for demos and local development.
+    demo_billing: bool = True
+    # Instagram accounts of StillTyping staff: they also see /superadmin, the report across every account.
+    super_admin_ids: frozenset[str] = frozenset()
+    # Flagsmith environment key. A server-side key ("ser.…") evaluates flags in-process from a polled copy of the
+    # environment; a client key calls the API for each evaluation. Empty: every flag uses its default (app/flags.py).
+    flagsmith_environment_key: str = ""
+    # Only for a self-hosted Flagsmith, e.g. https://flagsmith.example.com/api/v1/
+    flagsmith_api_url: str = ""
+    flagsmith_refresh_seconds: int = 15
 
     @property
     def redirect_uri(self) -> str:
@@ -85,4 +103,29 @@ class Settings:
             ig_user_id=env.get("IG_USER_ID") or "",
             graph_version=env.get("IG_GRAPH_VERSION") or "v23.0",
             frontend_dist=Path(env["FRONTEND_DIST"]) if env.get("FRONTEND_DIST") else None,
+            pause_all_dms=_env_bool(env.get("REELDM_PAUSE_ALL_DMS")),
+            smart_match_rollout_percent=_percent(env.get("SMART_MATCH_ROLLOUT_PERCENT")),
+            beta_account_ids=_id_set(env.get("BETA_ACCOUNT_IDS")),
+            demo_billing=_env_bool(env.get("DEMO_BILLING"), default=True),
+            super_admin_ids=_id_set(env.get("SUPER_ADMIN_IG_USER_IDS")),
+            flagsmith_environment_key=(env.get("FLAGSMITH_ENVIRONMENT_KEY") or "").strip(),
+            flagsmith_api_url=(env.get("FLAGSMITH_API_URL") or "").strip(),
+            flagsmith_refresh_seconds=max(5, int(env.get("FLAGSMITH_REFRESH_SECONDS") or 15)),
         )
+
+
+def _id_set(value: str | None) -> frozenset[str]:
+    return frozenset(i.strip() for i in (value or "").split(",") if i.strip())
+
+
+def _env_bool(value: str | None, default: bool = False) -> bool:
+    if value is None or value.strip() == "":
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _percent(value: str | None) -> int:
+    try:
+        return max(0, min(100, int(value or 0)))
+    except ValueError:
+        raise ConfigError(f"SMART_MATCH_ROLLOUT_PERCENT must be a number from 0 to 100, got {value!r}") from None

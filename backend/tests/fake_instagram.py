@@ -8,11 +8,19 @@ FAKE_IG_USER_ID = "17841499999999999"
 
 
 class FakeInstagram:
-    def __init__(self, base_url: str):
+    def __init__(
+        self,
+        base_url: str,
+        profile: dict | None = None,
+        media: list[dict] | None = None,
+        media_by_account: dict[str, list[dict]] | None = None,
+    ):
         self.base_url = base_url
         self.sent_dms: list[dict] = []
         self.public_replies: list[dict] = []
-        self.media = [
+        self.profile = profile or {"username": "demo.creator", "name": "Demo Creator"}
+        self.media_by_account = media_by_account or {}
+        self.media = media or [
             {
                 "id": f"reel{i}",
                 "caption": caption,
@@ -40,13 +48,13 @@ class FakeInstagram:
         return {"access_token": "fake-long-token", "expires_in": 60 * 24 * 3600}
 
     def get_profile(self, token: str) -> dict:
-        return {"id": "555", "user_id": FAKE_IG_USER_ID, "username": "demo.creator", "name": "Demo Creator"}
+        return {"id": "555", "user_id": FAKE_IG_USER_ID, **self.profile}
 
     def subscribe_to_webhooks(self, token: str, ig_user_id: str) -> dict:
         return {"success": True}
 
     def list_media(self, token: str, ig_user_id: str, limit: int = 30) -> list[dict]:
-        return self.media
+        return self.media_by_account.get(ig_user_id, self.media)
 
     def send_private_reply(self, token: str, ig_user_id: str, comment_id: str, text: str) -> dict:
         self.sent_dms.append({"comment_id": comment_id, "text": text})
