@@ -11,9 +11,11 @@ creators, coaches and small shops: prices are in rupees, and keywords work in an
 
 Built for the Flagsmith **Toggle Wars** hackathon, Track 01 (*Test Something Real*). See [HACKATHON.md](HACKATHON.md).
 
-**Demo video (1:29):** [docs/demo/StillTyping-Flagsmith-demo.mp4](docs/demo/StillTyping-Flagsmith-demo.mp4) ·
+**Demo video (1:29):** plays below, also in [docs/demo/](docs/demo/StillTyping-Flagsmith-demo.mp4) ·
 **Experiment plan:** [EXPERIMENT.md](EXPERIMENT.md) · **Hypothesis:** [below](#hypothesis) · **Results:** [below](#results) ·
 **Licence:** [MIT](LICENSE)
+
+https://github.com/user-attachments/assets/17eb1f8a-cba9-4798-a12b-cae869e11a64
 
 ![StillTyping's home page: a comment turning into a DM](docs/screenshots/home.png)
 
@@ -138,6 +140,32 @@ without lowering clicks on the creator's own link. Sample size, decision rule an
 the build from before Flagsmith, so no real DM has carried either footer yet. The plan decides once, at 2,000 people
 per version; until then the control footer stays.
 
+**In Flagsmith Experimentation (Flagsmith Cloud), synthetic traffic.** Experiment #3026, "DM footer: what you get vs
+brand line", runs on `dm_footer_copy` with `dm_footer_click` as the primary metric, `dm_link_click` as the guardrail
+and Flagsmith's managed warehouse, all created by
+[backend/scripts/flagsmith_experiment.py](backend/scripts/flagsmith_experiment.py). The simulation below sent 4,000
+synthetic followers through the real code against it. These are Flagsmith's own numbers, from its results API
+([docs/experiment/results.json](docs/experiment/results.json)):
+
+| Metric | Control | Variant | Lift (95% credible interval) | Chance variant is better |
+| --- | --- | --- | --- | --- |
+| `dm_footer_click` (primary) | 103 / 2,070 (5.0%) | 145 / 1,930 (7.5%) | +51.0% (+14.0% to +88.0%) | 99.7% |
+| `dm_link_click` (guardrail) | 445 / 2,070 (21.5%) | 357 / 1,930 (18.5%) | −14.0% (−24.7% to −3.2%) | 0.5% |
+
+Every exposure and click Flagsmith counted equals StillTyping's own records for the same run
+([docs/simulation-cloud/ab.json](docs/simulation-cloud/ab.json), `ledger_matches_records: true`).
+
+**Decision by the plan: don't ship, keep control.** The variant clearly wins its own metric, but the guardrail says
+the creator's link got fewer clicks, and the rule only ships when the guardrail is not clearly worse. In this run
+creator-link clicks were planted equal in both versions, so that drop is chance; the rule still refuses to act on it,
+which is its job. With real traffic, a second run decides it.
+
+**Known issue, found in this run:** Flagsmith's dashboard shows the variant row as "Collecting data". Our exposure
+events name the variant by its value ("Want auto-DMs like this?…") instead of its key (`Variant_1`), so the
+dashboard can't match them, while the results API above has the full numbers. Next fix: send the variant key.
+
+![The experiment running in Flagsmith: hypothesis, metric, 50/50 rollout, 4,000 people enrolled](docs/screenshots/flagsmith-experiment.png)
+
 **Simulation: synthetic traffic, not real results.** To prove the experiment works before real traffic,
 [backend/scripts/simulate_experiment.py](backend/scripts/simulate_experiment.py) sends synthetic followers through
 the real code: a signed webhook for a "link" comment, the footer chosen by Flagsmith (self-hosted, local
@@ -250,6 +278,7 @@ frontend/
   src/components/CommentTester.tsx  dry run, shows the commenter's footer variant
   e2e/                      Playwright tests
   scripts/simulate_experiment.py  synthetic traffic through the real pipeline (A/A and A/B)
+  scripts/flagsmith_experiment.py  creates and reads the experiment in Flagsmith Experimentation
 flagsmith-local/            open-source Flagsmith in Docker, for local runs and the demo
 docs/                       demo video, screenshots, simulation results
 EXPERIMENT.md               the experiment plan: hypothesis, sample size, decision rule

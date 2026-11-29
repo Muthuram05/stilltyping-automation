@@ -1,0 +1,129 @@
+{
+  "taken_at": "2026-11-29T14:03:35.660301+00:00",
+  "experiment": {
+    "id": 3026,
+    "name": "DM footer: what you get vs brand line",
+    "status": "running",
+    "hypothesis": "Telling the follower what they would get will raise the footer click rate over the plain brand line by at least 40% relative, without lowering clicks on the creator's own link.",
+    "created_at": "2026-11-29T14:02:00.204001Z",
+    "started_at": "2026-11-29T14:02:07.396708Z"
+  },
+  "exposures": {
+    "exposures": {
+      "as_of": "2026-11-29T14:03:35.351257Z",
+      "last_error_at": null,
+      "refresh_requested_at": "2026-11-29T14:03:35.292713Z",
+      "payload": {
+        "timeseries": {
+          "points": [
+            {
+              "bucket": "2026-11-29T14:00:00+00:00",
+              "new_identities": {
+                "control": 2070,
+                "Want auto-DMs like this? Try StillTyping free 👉": 1930
+              }
+            }
+          ],
+          "granularity": "hour"
+        },
+        "excluded_identities": 0
+      },
+      "is_final": false
+    }
+  },
+  "results": {
+    "results": {
+      "as_of": "2026-11-29T14:03:35.701290Z",
+      "last_error_at": null,
+      "refresh_requested_at": "2026-11-29T14:03:35.613024Z",
+      "payload": {
+        "metrics": [
+          {
+            "variants": {
+              "control": {
+                "n": 2070,
+                "sum": 103.0,
+                "sum_squares": 103.0
+              },
+              "Want auto-DMs like this? Try StillTyping free 👉": {
+                "n": 1930,
+                "sum": 145.0,
+                "sum_squares": 145.0
+              }
+            },
+            "inference": {
+              "Want auto-DMs like this? Try StillTyping free 👉": {
+                "lift": 0.509884803058504,
+                "ci_low": 0.14012576933668897,
+                "ci_high": 0.8796438367803191,
+                "chance_to_win": 0.9965612872697787
+              }
+            },
+            "metric_id": 2788,
+            "conversions_timeseries": {
+              "points": [
+                {
+                  "bucket": "2026-11-29T14:00:00+00:00",
+                  "converted_identities": {
+                    "control": 103,
+                    "Want auto-DMs like this? Try StillTyping free 👉": 145
+                  }
+                }
+              ],
+              "granularity": "hour"
+            }
+          },
+          {
+            "variants": {
+              "control": {
+                "n": 2070,
+                "sum": 445.0,
+                "sum_squares": 445.0
+              },
+              "Want auto-DMs like this? Try StillTyping free 👉": {
+                "n": 1930,
+                "sum": 357.0,
+                "sum_squares": 357.0
+              }
+            },
+            "inference": {
+              "Want auto-DMs like this? Try StillTyping free 👉": {
+                "lift": -0.13955871223147231,
+                "ci_low": -0.24687106467899783,
+                "ci_high": -0.03224635978394681,
+                "chance_to_win": 0.005402933887846406
+              }
+            },
+            "metric_id": 2789,
+            "conversions_timeseries": {
+              "points": [
+                {
+                  "bucket": "2026-11-29T14:00:00+00:00",
+                  "converted_identities": {
+                    "control": 445,
+                    "Want auto-DMs like this? Try StillTyping free 👉": 357
+                  }
+                }
+              ],
+              "granularity": "hour"
+            }
+          }
+        ],
+        "srm_p_value": null,
+        "exposures_timeseries": {
+          "points": [
+            {
+              "bucket": "2026-11-29T14:00:00+00:00",
+              "new_identities": {
+                "control": 2070,
+                "Want auto-DMs like this? Try StillTyping free 👉": 1930
+              }
+            }
+          ],
+          "granularity": "hour"
+        }
+      },
+      "is_final": false
+    }
+  }
+}
