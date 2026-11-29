@@ -11,12 +11,12 @@ creators, coaches and small shops: prices are in rupees, and keywords work in an
 
 Built for the Flagsmith **Toggle Wars** hackathon, Track 01 (*Test Something Real*). See [HACKATHON.md](HACKATHON.md).
 
-**Demo video (1:29):** plays below; if the player doesn't load, open
-[docs/demo/StillTyping-Flagsmith-demo.mp4](docs/demo/StillTyping-Flagsmith-demo.mp4) ·
+**Demo video (1:29):** https://youtu.be/_6UqpRMDgRo (also in
+[docs/demo/](docs/demo/StillTyping-Flagsmith-demo.mp4)) ·
 **Experiment plan:** [EXPERIMENT.md](EXPERIMENT.md) · **Hypothesis:** [below](#hypothesis) · **Results:** [below](#results) ·
 **Licence:** [MIT](LICENSE)
 
-https://github.com/user-attachments/assets/17eb1f8a-cba9-4798-a12b-cae869e11a64
+[![Watch the 89-second demo on YouTube](https://img.youtube.com/vi/_6UqpRMDgRo/maxresdefault.jpg)](https://youtu.be/_6UqpRMDgRo)
 
 ![StillTyping's home page: a comment turning into a DM](docs/screenshots/home.png)
 
