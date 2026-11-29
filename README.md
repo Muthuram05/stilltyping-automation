@@ -38,11 +38,13 @@ Follower taps the footer link  →  GET /r/<code>  →  click counted + conversi
 - **The test.** Multivariate flag `dm_footer_copy`, 50/50 per follower. Exposure is sent only after Instagram accepts
   the DM; `dm_footer_click` is the metric and `dm_link_click` the guardrail. The plan and decision rule were written
   first: [EXPERIMENT.md](EXPERIMENT.md).
-- **The result in Flagsmith Experimentation** (simulated traffic, 4,000 followers through the real code): footer clicks
-  +51% (+14% to +88%), 99.7% chance to win, but the guardrail fell 14%. **By the plan: keep control.** Every count
-  Flagsmith shows equals StillTyping's own records. [Results](#results).
-- **Honest about the limits.** The traffic is simulated (the rules allow it); an A/A run produced a false alarm and is
-  reported, not hidden; real traffic starts when this build goes live.
+- **The result in Flagsmith Experimentation** (simulated traffic, 4,000 followers per run through the real code):
+  with a planted +40%, Flagsmith measured **+41.1% (+6.7% to +75.6%), 99% chance to win**, guardrail fine, so by the
+  plan **ship the variant**. With no planted difference (A/A), it stayed at 69%: **inconclusive, keep control**. Every
+  count Flagsmith shows equals StillTyping's own records. [Results](#results).
+- **Honest about the limits.** The traffic is simulated (the rules allow it). The first run found a bug, fixed in
+  #7, and an earlier self-hosted A/A run produced a false alarm; both are reported, not hidden. Real traffic starts
+  when this build goes live.
 - **Flagsmith does more than the test.** A kill switch for every DM, a percentage rollout, a beta segment and a
   dashboard notice, all without redeploys. [How StillTyping uses Flagsmith](#how-stilltyping-uses-flagsmith).
 
@@ -174,33 +176,39 @@ without lowering clicks on the creator's own link. Sample size, decision rule an
 the build from before Flagsmith, so no real DM has carried either footer yet. The plan decides once, at 2,000 people
 per version; until then the control footer stays.
 
-**In Flagsmith Experimentation (Flagsmith Cloud), synthetic traffic.** Experiment #3026, "DM footer: what you get vs
-brand line", runs on `dm_footer_copy` with `dm_footer_click` as the primary metric, `dm_link_click` as the guardrail
-and Flagsmith's managed warehouse, all created by
-[backend/scripts/flagsmith_experiment.py](backend/scripts/flagsmith_experiment.py). The simulation below sent 4,000
-synthetic followers through the real code against it. These are Flagsmith's own numbers, from its results API
-([docs/experiment/results.json](docs/experiment/results.json)):
+**In Flagsmith Experimentation (Flagsmith Cloud), simulated traffic.** Each simulation runs in its own Flagsmith
+environment with its own experiment, so simulated data never mixes with real traffic: same flag (`dm_footer_copy`),
+`dm_footer_click` as the primary metric, `dm_link_click` as the guardrail, Flagsmith's managed warehouse, all created
+by [backend/scripts/flagsmith_experiment.py](backend/scripts/flagsmith_experiment.py). Each run sends 4,000 synthetic
+followers through the real code. These are Flagsmith's own numbers, from its results API:
 
-| Metric | Control | Variant | Lift (95% credible interval) | Chance variant is better |
-| --- | --- | --- | --- | --- |
-| `dm_footer_click` (primary) | 103 / 2,070 (5.0%) | 145 / 1,930 (7.5%) | +51.0% (+14.0% to +88.0%) | 99.7% |
-| `dm_link_click` (guardrail) | 445 / 2,070 (21.5%) | 357 / 1,930 (18.5%) | −14.0% (−24.7% to −3.2%) | 0.5% |
+| Flagsmith environment and experiment | Planted footer click rates | Control: clicks / exposures | `what_you_get`: clicks / exposures | Lift (95% credible interval) | Chance to win | Guardrail lift | Decision by the plan |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **Sim AB**, #3032 | 5% vs 7% (+40%) | 104 / 2,012 (5.2%) | 145 / 1,988 (7.3%) | **+41.1%** (+6.7% to +75.6%) | **99.0%** | +13.0% (−1.1% to +27.0%) | **Ship the variant**: the planted lift was found |
+| **Sim AA**, #3031 | 5% vs 5% (none) | 102 / 2,049 (5.0%) | 104 / 1,951 (5.3%) | +7.1% (−21.4% to +35.6%) | 68.7% | −0.5% (−12.7% to +11.7%) | **Inconclusive, keep control**: no false winner |
 
 Every exposure and click Flagsmith counted equals StillTyping's own records for the same run
-([docs/simulation-cloud/ab.json](docs/simulation-cloud/ab.json), `ledger_matches_records: true`).
+([docs/simulation-cloud/after-fix/](docs/simulation-cloud/after-fix/), `ledger_matches_records: true`; Flagsmith's
+snapshots in [docs/experiment/simab.json](docs/experiment/simab.json) and [simaa.json](docs/experiment/simaa.json)).
 
-**Decision by the plan: don't ship, keep control.** The variant clearly wins its own metric, but the guardrail says
-the creator's link got fewer clicks, and the rule only ships when the guardrail is not clearly worse. In this run
-creator-link clicks were planted equal in both versions, so that drop is chance; the rule still refuses to act on it,
-which is its job. With real traffic, a second run decides it.
+| Sim AB: Flagsmith calls the planted lift | Sim AA: no difference, and why the rule waits for 95% |
+| --- | --- |
+| ![Flagsmith: what_you_get beats control by +41.1% with 99% chance to win](docs/screenshots/flagsmith-sim-ab.png) | ![Flagsmith: +7.1% at 69%; its banner already suggests rolling out](docs/screenshots/flagsmith-sim-aa.png) |
 
-**Found in this run, fixed after it:** Flagsmith's dashboard showed the variant row as "Collecting data". The
-variation had no key in Flagsmith, so the SDK reported no variant for it, and our exposures fell back to naming it by
-its copy ("Want auto-DMs like this?…"), which the dashboard can't match. Now exposures carry only Flagsmith's variant
-key (none is sent without one, as the SDK's own `get_experiment_flag` does), and both setup scripts give the
-variation the key `what_you_get`. The results above were recorded before the fix; the results API has them in full.
+On the A/A run Flagsmith's banner already says "consider rolling out" at a 69% chance, with no real difference
+behind it. That is the reason the plan ships only at 95%, decided once at the planned size.
 
-![The experiment running in Flagsmith: hypothesis, metric, 50/50 rollout, 4,000 people enrolled](docs/screenshots/flagsmith-experiment.png)
+**The first run, and the bug it found.** The first run went into the Production environment (experiment #3026)
+before a fix: Flagsmith reported +51.0% (+14.0% to +88.0%, 99.7%) on footer clicks but a −14.0% guardrail
+(−24.7% to −3.2%), so by the plan we kept control
+([docs/experiment/production-first-run.json](docs/experiment/production-first-run.json)). Its dashboard showed the
+variant row as "Collecting data": the variation had no key in Flagsmith, so the SDK reported no variant for it and
+our exposures named it by its copy, which the dashboard can't match. Fixed in
+[#7](https://github.com/Muthuram05/stilltyping-automation/pull/7): exposures carry only Flagsmith's variant key (none
+is sent without one, as the SDK's own `get_experiment_flag` does), and the setup scripts give the variation the key
+`what_you_get`. The Sim AA and Sim AB runs above were made after the fix.
+
+![The first experiment in Flagsmith: hypothesis, metric, 50/50 rollout, 4,000 people enrolled](docs/screenshots/flagsmith-experiment.png)
 
 **Simulation: synthetic traffic, not real results.** To prove the experiment works before real traffic,
 [backend/scripts/simulate_experiment.py](backend/scripts/simulate_experiment.py) sends synthetic followers through

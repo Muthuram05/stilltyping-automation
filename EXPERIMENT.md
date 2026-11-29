@@ -65,3 +65,6 @@ synthetic. See the Results section of the [README](README.md#results) for what i
 
 - 29 Nov, evening: the same experiment was created in Flagsmith Experimentation on Flagsmith Cloud and run with
   synthetic traffic. Plan, metrics and rule unchanged. Results are in the README.
+- 29 Nov, after the first Cloud run: exposures now carry Flagsmith's variant key (#7), and each simulation runs in its
+  own Flagsmith environment (Sim AA, Sim AB) so simulated data stays apart from Production. Plan, metrics and rule
+  unchanged.
