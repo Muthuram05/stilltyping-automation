@@ -1,0 +1,189 @@
+{
+  "taken_at": "2026-11-29T14:35:59.516244+00:00",
+  "experiment": {
+    "id": 3031,
+    "feature": {
+      "id": 310287,
+      "name": "dm_footer_copy",
+      "type": "MULTIVARIATE",
+      "initial_value": "⚡ Sent with StillTyping",
+      "multivariate_options": [
+        {
+          "id": 40528,
+          "uuid": "89a9c6eb-e2a1-46ac-b7b8-23648a308722",
+          "type": "unicode",
+          "integer_value": null,
+          "string_value": "Want auto-DMs like this? Try StillTyping free 👉",
+          "boolean_value": null,
+          "default_percentage_allocation": 0.0,
+          "key": "what_you_get"
+        }
+      ]
+    },
+    "name": "DM footer: what you get vs brand line",
+    "hypothesis": "Telling the follower what they would get will raise the footer click rate over the plain brand line by at least 40% relative, without lowering clicks on the creator's own link.",
+    "status": "running",
+    "metrics": [
+      {
+        "id": 3863,
+        "metric": 2791,
+        "metric_name": "dm_footer_click",
+        "aggregation": "occurrence",
+        "direction": "up",
+        "expected_direction": "increase",
+        "created_at": "2026-11-29T14:34:15.997105Z"
+      },
+      {
+        "id": 3864,
+        "metric": 2792,
+        "metric_name": "dm_link_click",
+        "aggregation": "occurrence",
+        "direction": "up",
+        "expected_direction": "not_decrease",
+        "created_at": "2026-11-29T14:34:15.997116Z"
+      }
+    ],
+    "experiment_rollout": {
+      "enabled": true,
+      "rollout_percentage": 100.0,
+      "feature_state_value": {
+        "type": "string",
+        "value": "⚡ Sent with StillTyping"
+      },
+      "multivariate_feature_state_values": [
+        {
+          "multivariate_feature_option": 40528,
+          "percentage_allocation": 50.0
+        }
+      ],
+      "audience": {
+        "match": "any",
+        "segments": []
+      }
+    },
+    "created_at": "2026-11-29T14:34:15.994898Z",
+    "updated_at": "2026-11-29T14:34:21.846247Z",
+    "started_at": "2026-11-29T14:34:21.841198Z",
+    "ended_at": null,
+    "rollout_decision": null,
+    "rollout_variant": null
+  },
+  "exposures": {
+    "exposures": {
+      "as_of": "2026-11-29T14:35:55.744955Z",
+      "last_error_at": null,
+      "refresh_requested_at": "2026-11-29T14:35:55.493458Z",
+      "payload": {
+        "timeseries": {
+          "points": [
+            {
+              "bucket": "2026-11-29T14:00:00+00:00",
+              "new_identities": {
+                "control": 2049,
+                "what_you_get": 1951
+              }
+            }
+          ],
+          "granularity": "hour"
+        },
+        "excluded_identities": 0
+      },
+      "is_final": false
+    }
+  },
+  "results": {
+    "results": {
+      "as_of": "2026-11-29T14:35:59.568102Z",
+      "last_error_at": null,
+      "refresh_requested_at": "2026-11-29T14:35:59.494501Z",
+      "payload": {
+        "metrics": [
+          {
+            "variants": {
+              "control": {
+                "n": 2049,
+                "sum": 102.0,
+                "sum_squares": 102.0
+              },
+              "what_you_get": {
+                "n": 1951,
+                "sum": 104.0,
+                "sum_squares": 104.0
+              }
+            },
+            "inference": {
+              "what_you_get": {
+                "lift": 0.07082340880996163,
+                "ci_low": -0.2140842576483541,
+                "ci_high": 0.35573107526827735,
+                "chance_to_win": 0.6869470637594441
+              }
+            },
+            "metric_id": 2791,
+            "conversions_timeseries": {
+              "points": [
+                {
+                  "bucket": "2026-11-29T14:00:00+00:00",
+                  "converted_identities": {
+                    "control": 102,
+                    "what_you_get": 104
+                  }
+                }
+              ],
+              "granularity": "hour"
+            }
+          },
+          {
+            "variants": {
+              "control": {
+                "n": 2049,
+                "sum": 417.0,
+                "sum_squares": 417.0
+              },
+              "what_you_get": {
+                "n": 1951,
+                "sum": 395.0,
+                "sum_squares": 395.0
+              }
+            },
+            "inference": {
+              "what_you_get": {
+                "lift": -0.0051772011401643005,
+                "ci_low": -0.12742767916200484,
+                "ci_high": 0.11707327688167625,
+                "chance_to_win": 0.46692467027471
+              }
+            },
+            "metric_id": 2792,
+            "conversions_timeseries": {
+              "points": [
+                {
+                  "bucket": "2026-11-29T14:00:00+00:00",
+                  "converted_identities": {
+                    "control": 417,
+                    "what_you_get": 395
+                  }
+                }
+              ],
+              "granularity": "hour"
+            }
+          }
+        ],
+        "srm_p_value": null,
+        "exposures_timeseries": {
+          "points": [
+            {
+              "bucket": "2026-11-29T14:00:00+00:00",
+              "new_identities": {
+                "control": 2049,
+                "what_you_get": 1951
+              }
+            }
+          ],
+          "granularity": "hour"
+        }
+      },
+      "is_final": false
+    }
+  }
+}

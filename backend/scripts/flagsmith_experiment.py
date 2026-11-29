@@ -4,6 +4,9 @@
     FLAGSMITH_API_KEY=<organisation key> python -m scripts.flagsmith_experiment start
     FLAGSMITH_API_KEY=<organisation key> python -m scripts.flagsmith_experiment results   # saves docs/experiment/results.json
 
+Add --environment "Sim AA" (or any name) to run the same experiment in a separate environment, e.g. one per
+simulation, so simulated data never mixes with real traffic.
+
 `setup` prints nothing secret; the server-side environment key it creates is written to --env-out.
 """
 
@@ -49,7 +52,7 @@ def items(v):
     return v["results"] if isinstance(v, dict) and "results" in v else v
 
 
-def context(http, project_name):
+def context(http, project_name, env_name="Production"):
     projects = items(ok(http.get("projects/")))
     project = next((p for p in projects if p["name"].lower() == project_name.lower()), None)
     if project is None:
@@ -57,10 +60,10 @@ def context(http, project_name):
         project = ok(http.post("projects/", json={"name": project_name, "organisation": org["id"]}))
         print(f"created project {project_name}")
     envs = items(ok(http.get("environments/", params={"project": project["id"]})))
-    env = next((e for e in envs if e["name"].lower() == "production"), None)
+    env = next((e for e in envs if e["name"].lower() == env_name.lower()), None)
     if env is None:
-        env = ok(http.post("environments/", json={"name": "Production", "project": project["id"]}))
-        print("created environment Production")
+        env = ok(http.post("environments/", json={"name": env_name, "project": project["id"]}))
+        print(f"created environment {env_name}")
     return project, env
 
 
@@ -86,11 +89,14 @@ def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("command", choices=["setup", "start", "results"])
     p.add_argument("--project", default="StillTyping")
+    p.add_argument("--environment", default="Production",
+                   help='e.g. "Sim AA" / "Sim AB": a separate environment per simulation keeps their data apart')
     p.add_argument("--env-out", default=str(ROOT / ".env.cloud"))
     p.add_argument("--out", default=str(ROOT.parent / "docs" / "experiment"))
+    p.add_argument("--name", default="results", help="file name for the saved results, without .json")
     a = p.parse_args()
     http = client()
-    project, env = context(http, a.project)
+    project, env = context(http, a.project, a.environment)
     f, option = feature(http, project)
     key = env["api_key"]
     if option and not option.get("key"):
@@ -140,7 +146,7 @@ def main() -> int:
                 "exposures": ok(http.get(f"environments/{key}/experiments/{exp['id']}/exposures/")),
                 "results": ok(http.get(f"environments/{key}/experiments/{exp['id']}/results/"))}
         Path(a.out).mkdir(parents=True, exist_ok=True)
-        (Path(a.out) / "results.json").write_text(json.dumps(snap, indent=2, ensure_ascii=False) + "\n")
+        (Path(a.out) / f"{a.name}.json").write_text(json.dumps(snap, indent=2, ensure_ascii=False) + "\n")
         print(json.dumps({"exposures": snap["exposures"], "results": snap["results"]}, ensure_ascii=False)[:3000])
     return 0
 
