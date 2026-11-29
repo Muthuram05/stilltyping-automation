@@ -37,6 +37,21 @@ with its own channels (@stilltyping.ai, @ram_vishwa05, @zeenlabs, @curiox.if) an
 
 The Flagsmith integration below is on `main` in this repo; the live site gets it in the next deploy.
 
+## Prior work, and what was built for Toggle Wars
+
+StillTyping existed before the hackathon: Instagram login, the webhook that turns a comment into a DM, automations
+and the activity log. Its commits up to 11 Nov 2026 are in this repo's history, brought in from
+[ca-backend](https://github.com/admin-stilltyping/ca-backend) and
+[ca-frontend](https://github.com/admin-stilltyping/ca-frontend).
+
+Built during Toggle Wars (26–29 Nov 2026), in [#1](https://github.com/Muthuram05/stilltyping-automation/pull/1) and
+[#2](https://github.com/Muthuram05/stilltyping-automation/pull/2):
+
+- the Flagsmith integration: five flags, the footer experiment, exposure and conversion events, the setup script;
+- the experiment plan, the simulation and its results;
+- Free, Pro and Business plans, analytics, contacts, the super admin report and the home page;
+- the demo server, the screenshots and the demo video.
+
 ## What's in it
 
 - **Instagram login** (Facebook Login for Business). Tokens are encrypted at rest and refreshed automatically.
@@ -67,6 +82,18 @@ default, and DMs keep going out.
 | `emoji_keywords` | Switch | Each Instagram account | Emoji triggers ("🔥"). On for a beta segment, e.g. trait `plan = business` or a list of usernames. |
 | `dashboard_notice` | Remote config | Each Instagram account | Text shown as a banner on every dashboard page while enabled, e.g. "Instagram is slow today". |
 | `dm_footer_copy` | Multivariate experiment | Each commenter | Which footer Free-plan DMs end with. This is the Track 01 A/B test. |
+
+**Every Flagsmith SDK call, and where it happens:**
+
+| Call | Where | What for |
+| --- | --- | --- |
+| `Flagsmith(environment_key, enable_local_evaluation=True, enable_events=True, default_flag_handler=…)` | [backend/app/flags.py](backend/app/flags.py) `FeatureFlags.from_settings` | One client per server; local evaluation with a server-side key; events on for the experiment |
+| `get_environment_flags()` | `FeatureFlags.dms_paused`, `overview` | The `pause_all_dms` kill switch, checked before every DM; the flag list on /superadmin |
+| `get_identity_flags(ig_user_id, traits)` | `FeatureFlags.for_account`, used by [services.py](backend/app/services.py) and [api.py](backend/app/routes/api.py) | `smart_match`, `emoji_keywords` and `dashboard_notice` for each creator, with `plan`, `username` and `account_type` as traits |
+| `get_identity_flags("ig-user:<username>")` | `FeatureFlags.footer_for` | Which `dm_footer_copy` version this follower gets |
+| `track_exposure_event("dm_footer_copy", …)` | `FeatureFlags.exposed`, called from `handle_comment` in [services.py](backend/app/services.py) | The exposure, sent only after Instagram accepts the DM |
+| `track_event("dm_footer_click" \| "dm_link_click", …)` | `FeatureFlags.track`, called from [routes/links.py](backend/app/routes/links.py) | The conversion (first footer click) and the guardrail (creator-link click) |
+| `close()` | app shutdown in [main.py](backend/app/main.py) | Flushes buffered events |
 
 **Identities and traits.** Account flags use the Instagram account id as the identity, with `username`, `plan` and
 `account_type` as traits, so segments can target any of them. The footer experiment uses the commenter (`ig-user:<username>`),
