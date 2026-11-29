@@ -1,10 +1,10 @@
-# StillTyping dashboard (ca-frontend)
+# StillTyping dashboard
 
 React dashboard for **StillTyping**, Instagram comment-to-DM automation: when someone comments a keyword (like `link`)
 on a creator's reel, they automatically get the creator's DM. Live at https://automation.stilltyping.in.
 
-The API, the Flagsmith integration and the main README are in
-[ca-backend](https://github.com/admin-stilltyping/ca-backend/tree/flagsmith).
+The API and the Flagsmith integration are in [../backend](../backend); the [root README](../README.md) explains
+the product and how it uses Flagsmith.
 
 - **Home page** (`/home`): a live demo of a comment turning into a DM, features, pricing with a monthly/yearly switch,
   plan comparison and FAQ.
@@ -39,16 +39,16 @@ Because of this, the login cookie is first-party and works in every browser. No 
 
 ```bash
 npm install
-npm run dev            # http://localhost:5173, needs ca-backend running on :8000
-ngrok http 5173        # Instagram needs HTTPS: put this URL in ca-backend's BASE_URL and open it
+npm run dev            # http://localhost:5173, needs the backend running on :8000
+ngrok http 5173        # Instagram needs HTTPS: put this URL in the backend's BASE_URL and open it
 ```
 
 ## Deploy free on Netlify
 
 1. **Add new site → Import from Git →** this repo. [`netlify.toml`](netlify.toml) sets the build.
-2. **Site settings → Environment variables:** set `BACKEND_URL` = your ca-backend URL
+2. **Site settings → Environment variables:** set `BACKEND_URL` = your backend URL
    (e.g. `https://ca-backend.onrender.com`) and redeploy.
-3. Use the Netlify URL as ca-backend's `BASE_URL`, and in the Meta app settings (see ca-backend's README).
+3. Use the Netlify URL as the backend's `BASE_URL`, and in the Meta app settings (see [../backend/README.md](../backend/README.md)).
 
 ## Tests
 
@@ -56,16 +56,14 @@ ngrok http 5173        # Instagram needs HTTPS: put this URL in ca-backend's BAS
 npm run typecheck
 npm test                     # 59 component tests
 
-# End-to-end: real ca-backend + real browser, Instagram faked (desktop + mobile, 18 tests)
-git clone -b flagsmith https://github.com/admin-stilltyping/ca-backend ../backend
+# End-to-end: the real backend in ../backend + real browser, Instagram faked (desktop + mobile, 18 tests)
 python3 -m venv ../backend/.venv && ../backend/.venv/bin/pip install -r ../backend/requirements-dev.txt
 npx playwright install chromium
 npm run test:e2e             # BACKEND_DIR / PYTHON env vars override paths
 ```
 
 The E2E tests log in, create an automation for a reel, send signed Instagram webhooks, check exactly
-one DM is sent, then pause, edit and delete. CI runs everything on every push. If ca-backend is
-private, add a `BACKEND_REPO_TOKEN` secret so CI can check it out.
+one DM is sent, then pause, edit and delete. CI runs everything on every push and pull request.
 
 ## Layout
 
