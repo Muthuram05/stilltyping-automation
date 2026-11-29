@@ -1,0 +1,44 @@
+{
+  "scenario": "aa",
+  "label": "A/A: no real difference",
+  "seed": 29112026,
+  "flagsmith": "local",
+  "planted_click_rates": {
+    "control": 0.05,
+    "variant": 0.05,
+    "creator_link": 0.2
+  },
+  "arms": {
+    "control": {
+      "dms": 1998,
+      "footer_clicks": 86,
+      "creator_clicks": 409,
+      "footer_text": "⚡ Sent with StillTyping",
+      "footer_click_rate": 0.043,
+      "creator_click_rate": 0.2047
+    },
+    "variant": {
+      "dms": 2002,
+      "footer_clicks": 120,
+      "creator_clicks": 403,
+      "footer_text": "Want auto-DMs like this? Try StillTyping free 👉",
+      "footer_click_rate": 0.0599,
+      "creator_click_rate": 0.2013
+    }
+  },
+  "split_share_variant": 0.5005,
+  "lift": 0.3926,
+  "lift_95": [
+    0.0632,
+    0.824
+  ],
+  "chance_variant_beats_control": 0.9927,
+  "guardrail_chance_variant_beats_control": 0.3959,
+  "decision": "ship the variant",
+  "ledger_matches_records": true,
+  "rule_check": {
+    "repeats": 4000,
+    "per_arm": 1998,
+    "share_that_ship": 0.0542
+  }
+}

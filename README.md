@@ -11,6 +11,12 @@ creators, coaches and small shops: prices are in rupees, and keywords work in an
 
 Built for the Flagsmith **Toggle Wars** hackathon, Track 01 (*Test Something Real*). See [HACKATHON.md](HACKATHON.md).
 
+**Demo video (1:29):** [docs/demo/StillTyping-Flagsmith-demo.mp4](docs/demo/StillTyping-Flagsmith-demo.mp4) ·
+**Experiment plan:** [EXPERIMENT.md](EXPERIMENT.md) · **Hypothesis:** [below](#hypothesis) · **Results:** [below](#results) ·
+**Licence:** [MIT](LICENSE)
+
+![StillTyping's home page: a comment turning into a DM](docs/screenshots/home.png)
+
 ```
 Follower comments "link pls"  →  Instagram  →  POST /webhook (signed)
    → match automation (Flagsmith: smart_match, emoji_keywords) → kill switch? (Flagsmith: pause_all_dms)
@@ -88,6 +94,54 @@ so one person always sees the same footer, whichever creator's reel they comment
 
 Tests for all of it, with a fake Flagsmith client, are in [backend/tests/test_flags.py](backend/tests/test_flags.py).
 
+![The five StillTyping flags in Flagsmith](docs/screenshots/flagsmith-flags.png)
+
+## Hypothesis
+
+Telling the follower what they would get ("Want auto-DMs like this? Try StillTyping free 👉") will raise the footer
+click rate over the plain brand line ("⚡ Sent with StillTyping") by at least 40% relative (for example 5% to 7%),
+without lowering clicks on the creator's own link. Sample size, decision rule and limitations are in
+[EXPERIMENT.md](EXPERIMENT.md), written before any real traffic.
+
+![The dm_footer_copy flag in Flagsmith: control and variant at 50% each](docs/screenshots/flagsmith-footer-ab-test.png)
+
+## Results
+
+**Real traffic: no decision yet.** The experiment is merged here, but https://automation.stilltyping.in still runs
+the build from before Flagsmith, so no real DM has carried either footer yet. The plan decides once, at 2,000 people
+per version; until then the control footer stays.
+
+**Simulation: synthetic traffic, not real results.** To prove the experiment works before real traffic,
+[backend/scripts/simulate_experiment.py](backend/scripts/simulate_experiment.py) sends synthetic followers through
+the real code: a signed webhook for a "link" comment, the footer chosen by Flagsmith (self-hosted, local
+evaluation), the DM through a fake Instagram, the exposure recorded, then a tap on the footer link with a planted
+probability. Each run: 80 synthetic Free-plan creators × 50 synthetic followers = 4,000 people.
+
+| Run | Planted footer click rate | Control: DMs / clicks | Variant: DMs / clicks | Lift (95% interval) | Chance variant beats control | Creator-link click rate (guardrail) |
+| --- | --- | --- | --- | --- | --- | --- |
+| AA | 5% vs 5% (no difference) | 1,998 / 86 (4.3%) | 2,002 / 120 (6.0%) | +39% (+6% to +82%) | 99.3% | 20.5% / 20.1% |
+| AB | 5% vs 7% (+40%) | 1,998 / 113 (5.7%) | 2,002 / 128 (6.4%) | +13% (-12% to +44%) | 83.3% | 19.6% / 20.5% |
+
+Decision by the rule: **A/A: ship, a false alarm. A/B: inconclusive, the planted lift was missed.**
+
+What this shows:
+
+- **The plumbing works.** Flagsmith split the 4,000 followers 50.05% / 49.95%. Every click the simulator made is in
+  StillTyping's records, in the right version, in both runs (`ledger_matches_records` in the JSON).
+- **The guardrail behaves.** The creator-link click rate is the same in both versions, as planted.
+- **One run is not enough, and we report it anyway.** Over 4,000 repeats of each scenario at this size, the rule
+  ships a non-difference 5.4% of the time and finds the real +40%
+  84.8% of the time. Both single runs above landed in those tails, which is
+  exactly why the plan decides once, at the size it set in advance, instead of on whichever run looks best.
+
+Raw numbers: [docs/simulation/aa.json](docs/simulation/aa.json), [docs/simulation/ab.json](docs/simulation/ab.json).
+Re-run: `cd backend && python -m scripts.simulate_experiment --scenario aa` (and `ab`); it needs a Flagsmith
+environment key and gives the same numbers with the same seed.
+
+| The comment tester shows which footer a follower gets | Every flag's live state on /superadmin |
+| --- | --- |
+| ![Test a comment as @priya: the variant footer](docs/screenshots/comment-tester-footer.png) | ![Feature flags and the experiment panel on /superadmin](docs/screenshots/superadmin-flags.png) |
+
 ## Stack
 
 - **Backend:** FastAPI · SQLAlchemy 2 · PostgreSQL (Supabase) via psycopg 3 · Flagsmith Python SDK · httpx · pytest.
@@ -116,6 +170,28 @@ With `DEMO_DATA=1` it connects StillTyping's four channels with their real reels
 @stilltyping.ai really got DMs from production during testing. That data lives in `backend/tests/demo_channels.json`,
 which is kept out of git because it holds other people's usernames, so a fresh clone starts with no channels.
 `/__demo__/login/<username>` opens one channel; @stilltyping.ai is the super admin.
+
+### Run Flagsmith yourself (open source)
+
+The demo video uses open-source Flagsmith running locally. [flagsmith-local/docker-compose.yml](flagsmith-local/docker-compose.yml)
+starts it at http://localhost:8800:
+
+```bash
+cd flagsmith-local && DJANGO_SECRET_KEY=$(openssl rand -hex 24) docker compose up -d
+```
+
+Sign up at http://localhost:8800, create an organisation API key, then let the setup script create the project, the
+five flags and a server-side key:
+
+```bash
+cd backend
+FLAGSMITH_ADMIN_API_URL=http://localhost:8800/api/v1/ FLAGSMITH_API_KEY=<organisation key> python -m scripts.flagsmith_setup
+echo "FLAGSMITH_API_URL=http://localhost:8800/api/v1/" >> .env
+```
+
+In this setup the SDK's experiment events were refused (HTTP 403), so Flagsmith's own experiment results need
+Flagsmith's hosted Experimentation. StillTyping keeps exposures and clicks in its own database as well, which is
+what the /superadmin experiment table and the simulation read.
 
 To run against the real Instagram API (a Meta app, ngrok, Supabase), see [backend/README.md](backend/README.md) and
 [frontend/README.md](frontend/README.md).
@@ -146,6 +222,10 @@ frontend/
   src/components/AppShell.tsx   sidebar and banners, including the Flagsmith notice
   src/components/CommentTester.tsx  dry run, shows the commenter's footer variant
   e2e/                      Playwright tests
+  scripts/simulate_experiment.py  synthetic traffic through the real pipeline (A/A and A/B)
+flagsmith-local/            open-source Flagsmith in Docker, for local runs and the demo
+docs/                       demo video, screenshots, simulation results
+EXPERIMENT.md               the experiment plan: hypothesis, sample size, decision rule
 HACKATHON.md                the Toggle Wars entry: the experiment and what moved to Flagsmith
 ```
 
