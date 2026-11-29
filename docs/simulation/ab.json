@@ -1,0 +1,44 @@
+{
+  "scenario": "ab",
+  "label": "A/B: planted +40% on the variant",
+  "seed": 29112026,
+  "flagsmith": "local",
+  "planted_click_rates": {
+    "control": 0.05,
+    "variant": 0.07,
+    "creator_link": 0.2
+  },
+  "arms": {
+    "control": {
+      "dms": 1998,
+      "footer_clicks": 113,
+      "creator_clicks": 392,
+      "footer_text": "⚡ Sent with StillTyping",
+      "footer_click_rate": 0.0566,
+      "creator_click_rate": 0.1962
+    },
+    "variant": {
+      "dms": 2002,
+      "footer_clicks": 128,
+      "creator_clicks": 410,
+      "footer_text": "Want auto-DMs like this? Try StillTyping free 👉",
+      "footer_click_rate": 0.0639,
+      "creator_click_rate": 0.2048
+    }
+  },
+  "split_share_variant": 0.5005,
+  "lift": 0.1305,
+  "lift_95": [
+    -0.1154,
+    0.4447
+  ],
+  "chance_variant_beats_control": 0.8326,
+  "guardrail_chance_variant_beats_control": 0.7489,
+  "decision": "inconclusive: keep control",
+  "ledger_matches_records": true,
+  "rule_check": {
+    "repeats": 4000,
+    "per_arm": 1998,
+    "share_that_ship": 0.8475
+  }
+}

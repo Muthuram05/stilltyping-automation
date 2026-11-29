@@ -1,0 +1,35 @@
+# Open-source Flagsmith for local development and the demo: http://localhost:8800
+#   cd flagsmith-local && DJANGO_SECRET_KEY=$(openssl rand -hex 24) docker compose up -d
+# Then create a user at http://localhost:8800, an organisation API key, and run
+#   cd ../backend && FLAGSMITH_ADMIN_API_URL=http://localhost:8800/api/v1/ FLAGSMITH_API_KEY=... python -m scripts.flagsmith_setup
+# and set FLAGSMITH_API_URL=http://localhost:8800/api/v1/ in backend/.env.
+name: stilltyping-flagsmith
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: flagsmith-local
+      POSTGRES_DB: flagsmith
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      retries: 30
+  flagsmith:
+    image: flagsmith/flagsmith:latest
+    environment:
+      DATABASE_URL: postgresql://postgres:flagsmith-local@postgres:5432/flagsmith
+      DJANGO_ALLOWED_HOSTS: "*"
+      DJANGO_SECRET_KEY: "${DJANGO_SECRET_KEY:-change-me-for-anything-but-local}"
+      FLAGSMITH_DOMAIN: localhost:8800
+      TASK_RUN_METHOD: SYNCHRONOUSLY
+      ALLOW_REGISTRATION_WITHOUT_INVITE: "true"
+      ENABLE_TELEMETRY: "false"
+    ports:
+      - "8800:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+volumes:
+  pgdata:
