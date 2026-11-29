@@ -11,7 +11,8 @@ creators, coaches and small shops: prices are in rupees, and keywords work in an
 
 Built for the Flagsmith **Toggle Wars** hackathon, Track 01 (*Test Something Real*). See [HACKATHON.md](HACKATHON.md).
 
-**Demo video (1:29):** plays below, also in [docs/demo/](docs/demo/StillTyping-Flagsmith-demo.mp4) ·
+**Demo video (1:29):** plays below; if the player doesn't load, open
+[docs/demo/StillTyping-Flagsmith-demo.mp4](docs/demo/StillTyping-Flagsmith-demo.mp4) ·
 **Experiment plan:** [EXPERIMENT.md](EXPERIMENT.md) · **Hypothesis:** [below](#hypothesis) · **Results:** [below](#results) ·
 **Licence:** [MIT](LICENSE)
 
@@ -26,6 +27,24 @@ Follower comments "link pls"  →  Instagram  →  POST /webhook (signed)
    → POST /{ig-user-id}/messages → exposure event → activity log
 Follower taps the footer link  →  GET /r/<code>  →  click counted + conversion event (dm_footer_click) → stilltyping.in
 ```
+
+## For judges, in two minutes
+
+- **The product.** StillTyping is live at https://automation.stilltyping.in and approved in Meta App Review: a
+  "link" comment on a creator's reel gets the creator's DM automatically.
+- **The question.** Free-plan DMs end with a StillTyping footer. Does telling the follower what they'd get ("Want
+  auto-DMs like this? Try StillTyping free 👉") get more of them to tap it than the brand line ("⚡ Sent with
+  StillTyping")? Hypothesis: +40% or more, without hurting clicks on the creator's own link.
+- **The test.** Multivariate flag `dm_footer_copy`, 50/50 per follower. Exposure is sent only after Instagram accepts
+  the DM; `dm_footer_click` is the metric and `dm_link_click` the guardrail. The plan and decision rule were written
+  first: [EXPERIMENT.md](EXPERIMENT.md).
+- **The result in Flagsmith Experimentation** (simulated traffic, 4,000 followers through the real code): footer clicks
+  +51% (+14% to +88%), 99.7% chance to win, but the guardrail fell 14%. **By the plan: keep control.** Every count
+  Flagsmith shows equals StillTyping's own records. [Results](#results).
+- **Honest about the limits.** The traffic is simulated (the rules allow it); an A/A run produced a false alarm and is
+  reported, not hidden; real traffic starts when this build goes live.
+- **Flagsmith does more than the test.** A kill switch for every DM, a percentage rollout, a beta segment and a
+  dashboard notice, all without redeploys. [How StillTyping uses Flagsmith](#how-stilltyping-uses-flagsmith).
 
 ## Status: live
 
@@ -84,6 +103,21 @@ default, and DMs keep going out.
 | `emoji_keywords` | Switch | Each Instagram account | Emoji triggers ("🔥"). On for a beta segment, e.g. trait `plan = business` or a list of usernames. |
 | `dashboard_notice` | Remote config | Each Instagram account | Text shown as a banner on every dashboard page while enabled, e.g. "Instagram is slow today". |
 | `dm_footer_copy` | Multivariate experiment | Each commenter | Which footer Free-plan DMs end with. This is the Track 01 A/B test. |
+
+```mermaid
+flowchart LR
+  F[Follower comments 'link'] --> IG[Instagram]
+  IG -->|signed webhook| W[StillTyping /webhook]
+  W -->|pause_all_dms, smart_match, emoji_keywords| FS[(Flagsmith flags,<br/>local evaluation)]
+  W -->|dm_footer_copy for this follower| FS
+  W -->|DM with footer| IG
+  W -->|exposure after the DM is accepted| EV[Flagsmith events]
+  F2[Follower taps the footer link] --> R[StillTyping /r/code]
+  R -->|dm_footer_click / dm_link_click| EV
+  EV --> X[Flagsmith Experimentation<br/>results]
+  W --> DB[(StillTyping database:<br/>the same exposures and clicks)]
+  R --> DB
+```
 
 **Every Flagsmith SDK call, and where it happens:**
 
